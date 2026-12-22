@@ -10,7 +10,8 @@ const DIR=path.join(__dirname,'fixtures','map','Black SSD'), GOOD=path.join(DIR,
 const CLIP=fs.readFileSync(GOOD).toString('base64');
 (async()=>{ const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1194/chrome-linux/chrome',args:['--autoplay-policy=no-user-gesture-required']});
 let ok=true; const want=(n,x,y)=>{ console.log((x?'PASS ':'FAIL ')+n+(x||y===undefined?'':' '+JSON.stringify(y).slice(0,400))); if(!x) ok=false; };
-for(const [nm,vp,cs,full] of [['computer',{width:1280,height:900},'light',true],['phone',{width:390,height:844},'dark',false]]){
+for(const [nm,vp,cs,full] of [['computer',{width:1280,height:900},'light',true],['phone',{width:400,height:844},'dark',false]]){
+ /* (phone at 400 wide: this Chromium won't open a file chooser in a window under 400 px; a real phone isn't affected) */
  const c=await b.newContext({viewport:vp,colorScheme:cs}); await c.addInitScript(()=>{ try{ delete window.showDirectoryPicker; window.showDirectoryPicker=undefined; }catch(e){} });
  const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
  await p.goto('http://localhost:8811/footage/'); await p.evaluate(async()=>{ localStorage.clear(); await new Promise(r=>{ const q=indexedDB.deleteDatabase('theactorpage_footage_lib'); q.onsuccess=q.onerror=q.onblocked=r; }); localStorage.setItem('film_os_v1',JSON.stringify({scripts:{a:{title:'Salt Road',text:'x'}},cur:'a'})); }); await p.reload(); await p.waitForTimeout(400);

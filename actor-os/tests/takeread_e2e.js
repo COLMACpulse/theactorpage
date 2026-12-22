@@ -23,7 +23,7 @@ want('made-up sides: ROSS has lines 2 and 4', info.mine.join()==='false,true,fal
 let rv=await p.innerText('#rvread');
 want('take review: your pace, your 19 words, talking time', /Your pace: \d+ words a minute \(19 words, 0:05 talking\)\./.test(rv), rv);
 want('take review: pickups, slowest line named', /Pickups: 1\.0 s on average; slowest line 4 \(1\.4 s\)\./.test(rv), rv);
-want('take review: no clipping, says how it was measured', /No clipping/.test(rv)&&/not checked against a stopwatch yet/.test(rv), rv);
+want('take review: no clipping, says how it was measured', /No clipping/.test(rv)&&/good to about a tenth of a second/.test(rv), rv);
 want('kept with the take, so it isn\'t read twice', await p.evaluate(()=>{ const s=JSON.parse(localStorage.getItem('actor_os_v5')||localStorage.getItem(Object.keys(localStorage).find(k=>/actor_os/.test(k)&&/takes/.test(localStorage.getItem(k)))||'{}')); return !!(window.__t.read&&window.__t.read.wpm); }));
 await p.evaluate(()=>closeReview());
 // take 2: slower pickups, and it clips

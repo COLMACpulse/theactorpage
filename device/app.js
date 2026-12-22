@@ -78,7 +78,7 @@ async function render(){
   +'<div class="row"><button class="btn pri huge" id="bk"'+(used.length?'':' disabled')+'>BACK UP EVERYTHING</button>'
   +(canShare()?'<button class="btn huge" id="send"'+(used.length?'':' disabled')+'>SEND IT TO MYSELF</button>':'')+'</div>'
   +(canShare()?'<p class="note">SEND IT TO MYSELF opens your share sheet: save it to Files or Drive, or email it to yourself.</p>':'')
-  +'<p class="note">One .zip with everything: your work, takes, photos and settings. Keep it somewhere that isn\'t this '+(matchMedia('(pointer:coarse)').matches?'phone':'computer')+'. It holds private things too. Nothing is uploaded.</p></div>';
+  +'<p class="note">One .zip with everything: your work, takes, photos and settings. Keep it somewhere that isn\'t this '+(matchMedia('(pointer:coarse)').matches?'phone':'computer')+'. It holds private work too. Nothing is uploaded.</p></div>';
  if(LAST) h+='<div class="msg" id="last">'+esc(LAST)+'</div>';
  if(s.lsBlocked) h+='<div class="msg bad">This browser won\'t let the page read saved data (a private window, or site data blocked). What\'s below isn\'t the whole story.</div>';
  if(used.length){

@@ -53,7 +53,7 @@ function spotsView(){
  B.KINDS.forEach(([k,l])=>{ const L=G.onhand.filter(x=>x.kind===k); if(!L.length) return; h+='<p class="lab">'+esc(l)+(L.length?' · '+(k==='person'?B.people(G.onhand):L.length):'')+'</p>'+(L.length?'<div class="row" style="gap:6px">'+L.map(x=>'<span class="chip on">'+esc(x.name)+(k==='person'&&+x.count>1?' ('+x.count+')':'')+'<button class="lnk" data-del="'+esc(x.id)+'" aria-label="Remove '+esc(x.name)+'">✕</button></span>').join('')+'</div>':''); });
  h+='<div class="row" style="margin-top:12px;gap:6px"><select class="field" id="okind" style="flex:1 1 130px;margin:0">'+B.KINDS.map(([k,l])=>'<option value="'+k+'">'+esc(l)+'</option>').join('')+'</select><input class="field" id="oname" placeholder="Name: rope, old pickup, Jo" style="flex:2 1 160px;margin:0"><input class="field" id="ocount" inputmode="numeric" placeholder="How many" style="flex:0 1 96px;margin:0" hidden><button class="btn" id="oadd">ADD</button></div>';
  h+='<p class="faint small" style="margin:10px 0 0">The same list as Story Studio\'s OWNED tab. Change it here or there.</p></div>';
- if(!owned().length) h+='<p class="faint small">Have a ranch? Story Studio\'s OWNED tab can start you from a 40-thing ranch list. <a class="lnk" href="../film/">Open Story Studio</a></p>';
+ if(!owned().length) h+='<p class="faint small">Have a ranch? Story Studio\'s OWNED tab can start you from a 40-item ranch list. <a class="lnk" href="../film/">Open Story Studio</a></p>';
  return h;
 }
 function spotView(o){

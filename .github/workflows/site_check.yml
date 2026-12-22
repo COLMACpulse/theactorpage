@@ -1,0 +1,24 @@
+# SITE CHECK (Dec 21): theactorpage.com from outside, as a new visitor (tools/livecheck.js). By hand: Actions > site check > Run.
+name: site check
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: an actor's live page to check too (optional)
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-audit --no-fund playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: The pages
+        run: find . -name "*.html" -not -path "./node_modules/*" -not -path "*/tests/*" -not -path "*/fixtures/*" -not -path "./server/*" -not -path "./.git/*" -not -path "./tools/*" | sed 's#^\./##' | sed 's#index\.html$##' | sort -u > pages.txt && wc -l pages.txt
+      - name: Check theactorpage.com
+        env: { BASE: 'https://theactorpage.com/', PAGE: '${{ github.event.inputs.page }}' }
+        run: node tools/livecheck.js pages.txt

@@ -107,7 +107,7 @@
     if (S.msg) h += '<p class="msg" id="msg">' + esc(S.msg) + '</p>';
     h += '<div class="grid lib"><div class="colA">';
     if (!P.length) h += '<div class="card first" data-stick><p class="kicker">Nothing in your library yet</p><b class="fbig">Bring in your clips. Pick as many as you want, or a whole folder.</b><p class="dim" style="margin:6px 0 14px">Your self-tapes, scenes from set, the short you made. First you see what plays and what needs work. Then upload the ones you want, the originals, private to you; or keep small copies on this device.</p>'
-      + '<div class="row"><label class="btn pri big" data-ic="plus">ADD YOUR CLIPS<input type="file" id="addvids0" accept="video/*,audio/*" multiple hidden></label>' + (FSA() ? '<button type="button" class="btn big" id="adddrive_fsa" data-ic="footage">ADD A FOLDER</button>' : '<label class="btn big" data-ic="footage">ADD A FOLDER<input type="file" id="adddrive" webkitdirectory directory multiple hidden></label>') + '</div><p class="faint small" style="margin:8px 0 0">Nothing goes up until you tap UPLOAD. Takes you keep in Actor OS show up here on their own.</p>'
+      + '<div class="row"><label class="btn pri big" data-ic="plus">ADD YOUR CLIPS<input type="file" id="addvids0" accept="video/*,audio/*" multiple hidden></label>' + (FSA() ? '<button type="button" class="btn big" id="adddrive_fsa" data-ic="footage">ADD A FOLDER</button>' : '<label class="btn big" data-ic="footage">ADD A FOLDER<input type="file" id="adddrive0" data-adddrive webkitdirectory directory multiple hidden></label>') + '</div><p class="faint small" style="margin:8px 0 0">Nothing goes up until you tap UPLOAD. Takes you keep in Actor OS show up here on their own.</p>'
       + '<p class="dim small" style="margin:14px 0 0"><b>Then:</b> watch it, trim a moment, put moments together, make it one file and send it.</p></div>';
     else if (!shown.length) h += '<p class="empty">Nothing by that.</p>';
     const groups = {}; shown.forEach(p => { const k = p.title ? M.norm(p.title) : '~'; (groups[k] = groups[k] || { title: p.title, list: [] }).list.push(p); });
@@ -121,7 +121,7 @@
     h += '<p class="kicker" style="margin-top:16px">Places</p>';
     M.places().forEach(p => { h += '<button type="button" class="card place" data-place="' + p.id + '"><i class="pdot" style="background:' + dot(p.id) + '"></i><span class="pt"><b>' + esc(p.name) + '</b><small>' + esc(p.kind === 'named' ? 'a place you named' + (p.note ? ' · ' + p.note : '') : n((p.files || []).length, 'video') + ' · ' + M.size(p.bytes) + (p.looked ? ' · looked ' + nice(p.looked) : '')) + '</small></span><span class="ch">\u203a</span></button>'; });
     h += '<label class="btn pri block" data-ic="plus" style="margin-bottom:8px">ADD YOUR CLIPS<input type="file" id="addvids" accept="video/*,audio/*" multiple hidden></label>'
-      + (FSA() ? '<button type="button" class="btn block" id="adddrive_fsa" data-ic="footage" style="margin-bottom:8px">ADD A DRIVE OR FOLDER</button>' : '<label class="btn block" data-ic="footage" style="margin-bottom:8px">ADD A DRIVE OR FOLDER<input type="file" id="adddrive" webkitdirectory directory multiple hidden></label>')
+      + (FSA() ? '<button type="button" class="btn block" id="adddrive_fsa" data-ic="footage" style="margin-bottom:8px">ADD A DRIVE OR FOLDER</button>' : '<label class="btn block" data-ic="footage" style="margin-bottom:8px">ADD A DRIVE OR FOLDER<input type="file" id="adddrive" data-adddrive webkitdirectory directory multiple hidden></label>')
       + (S.naming ? namingForm() : '<button type="button" class="btn block" id="name" data-ic="contacts">NAME A PLACE</button>')
       + '<p class="dim small" style="margin:10px 2px 0">Pick a drive or folder and you see what\u2019s in it: what plays, the same clip twice, what needs work. Then upload the ones you want (the originals, private to you), or keep small copies here. Nothing goes up until you tap UPLOAD.</p>';
     if (m.titles.length || true) h += S.adding ? '<div class="row" style="margin-top:12px"><input class="field" id="mine" placeholder="A project: a reel, a class, a short" style="flex:1"><button class="btn" id="mineok">ADD IT</button></div>' : '<button type="button" class="lnk" id="addmine" style="margin-top:8px">+ a project that isn\u2019t in your credits</button>';
@@ -179,7 +179,7 @@
     const st = $('stage'); if (!st) return false; let b = null, from = '';
     if (p.kind === 'cloud') { let u; try { u = await FootCloud.link(p.id); } catch (e) { st.innerHTML = '<div class="nostage"><p><b>Can\u2019t reach it right now.</b></p><p class="dim small">' + esc(e.message) + '</p></div>'; return false; }
       const tag = p.audio ? 'audio' : 'video'; st.innerHTML = '<' + tag + ' class="vid" id="pv" src="' + esc(u) + '" controls playsinline preload="metadata" crossorigin="anonymous"></' + tag + '>';
-      const v = $('pv'); v.onloadedmetadata = () => { if (v.duration && isFinite(v.duration) && !p.secs) M.setMeta(p.key, { secs: Math.round(v.duration * 10) / 10 }); };
+      const v = $('pv'); if (!v) return false; v.onloadedmetadata = () => { if (v.duration && isFinite(v.duration) && !p.secs) M.setMeta(p.key, { secs: Math.round(v.duration * 10) / 10 }); };
       STAGED = { key: p.key, blob: null, url: u, from: 'online' }; return true; }
     if (p.kind === 'take') { b = await Takes.blob(p.take.id); from = 'take'; }
     else if (p.proxy) { b = await Lb.proxy.get(p.key); from = 'copy'; }
@@ -187,7 +187,7 @@
     if (!b) return false;
     const u = url('stage', b), tag = p.audio ? 'audio' : 'video';
     st.innerHTML = '<' + tag + ' class="vid" id="pv" src="' + u + '" controls playsinline preload="metadata"></' + tag + '>' + (from === 'original' ? '<p class="faint small" style="margin:6px 2px 0">Playing the original from ' + esc(p.place.name) + '.</p>' : '');
-    const v = $('pv'); v.onloadedmetadata = () => { if (v.duration && isFinite(v.duration) && !p.secs) M.setMeta(p.key, { secs: Math.round(v.duration * 10) / 10 }); };
+    const v = $('pv'); if (!v) return false; v.onloadedmetadata = () => { if (v.duration && isFinite(v.duration) && !p.secs) M.setMeta(p.key, { secs: Math.round(v.duration * 10) / 10 }); };
     v.onerror = () => { if (from === 'original') { M.setMeta(p.key, { cant: true }); S.msg = 'A browser can\u2019t play that format.'; render(); } };
     STAGED = { key: p.key, blob: b, from }; return true;
   }
@@ -318,7 +318,7 @@
   /* ---------- SEND IT: your share sheet with the file, or saved to this computer (Oct 27) ---------- */
   const canShare = f => { try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
   async function sendFile(blob, name) {
-    const f = new File([blob], name, { type: blob.type || 'video/mp4' });
+    const f = new File([blob], name, { type: (blob.type || 'video/mp4').split(';')[0] });
     if (canShare(f)) { try { await navigator.share({ files: [f], title: name }); return 'sent'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; } }
     saveFile(blob, name); return 'saved';
   }
@@ -500,8 +500,9 @@
       on('up_pause', () => { U.paused = U.ctl.paused = !U.paused; render(); });
       on('up_stop', () => { U.ctl.stop = true; const b = $('up_stop'); if (b) { b.disabled = true; b.textContent = 'STOPPING AFTER THIS ONE'; } });
       on('up_lib', () => { S.up = null; S.scan = null; go('lib'); }); }
-    const ad = $('adddrive'); if (ad) ad.onchange = () => { const all = [...(ad.files || [])], r = M.fromFiles(all); ad.value = ''; if (!all.length) return; if (r.root || r.files.length) { const ex = M.places().find(x => x.kind === 'drive' && !x.device && x.name === r.root); if (ex) M.relook(ex.id, r, today()); else M.addDrive(r.root, r, today()); }
-      return startScan(all.map(f => ({ path: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name, file: f })), r.root || (all[0].webkitRelativePath || '').split('/')[0]); };
+    /* two ADD A FOLDER buttons can be on screen (browsers that can't keep a folder: Safari, Firefox); both work (Dec 21) */
+    document.querySelectorAll('input[data-adddrive]').forEach(ad => { ad.onchange = () => { const all = [...(ad.files || [])], r = M.fromFiles(all); ad.value = ''; if (!all.length) return; if (r.root || r.files.length) { const ex = M.places().find(x => x.kind === 'drive' && !x.device && x.name === r.root); if (ex) M.relook(ex.id, r, today()); else M.addDrive(r.root, r, today()); }
+      return startScan(all.map(f => ({ path: (f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name, file: f })), r.root || (all[0].webkitRelativePath || '').split('/')[0]); }; });
     on('adddrive_fsa', () => pickFolder('', true));
     ['addvids', 'addvids0'].forEach(id => { const av = $(id); if (av) av.onchange = () => { const f = [...(av.files || [])]; av.value = ''; if (f.length) addVideos(f); }; });
     const bt = $('b_title'); if (bt) bt.oninput = () => { if (BATCH) BATCH.title = bt.value; };

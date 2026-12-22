@@ -149,7 +149,7 @@
     return '<div class="first"><div><span class="k lead">FOR ACTORS</span>'
       + '<h1>Your studio on a computer.<br>Actor OS on your phone.</h1>'
       + '<p class="say">Set up your page, your headshots and your reel here. On audition day, your phone takes the sides to a sent tape. Free, and it all stays on your devices.</p>'
-      + '<div class="start" id="start"><span class="sticks" aria-hidden="true"></span><div class="stin"><b>Start here. Two things, then you\'re set.</b>'
+      + '<div class="start" id="start"><span class="sticks" aria-hidden="true"></span><div class="stin"><b>Start here. Two steps, then you\'re set.</b>'
       + row('1 · Your résumé', 'PDF, Word or text. It fills in your credits, training and rep for every tool.', hasRes ? esc(y.resume.name) : '', '<label class="btn pri">ADD YOUR RÉSUMÉ<input type="file" id="stRes" accept=".pdf,.docx,.txt,.text,.rtf,.md"></label>')
       + row('2 · One headshot', 'It goes on your page, your slate and your postcard.', hasShot ? 'added' : '', '<label class="btn">ADD A HEADSHOT<input type="file" id="stShot" accept="image/*"></label>')
       + '<span class="note">The rest fills in as you go. Sides come one audition at a time, on your phone.</span></div></div>'

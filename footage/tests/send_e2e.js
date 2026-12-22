@@ -17,7 +17,7 @@ for(const [nm,vp,cs,share] of [['computer',{width:1280,height:900},'light',false
  const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
  await p.goto('http://localhost:8811/footage/'); await p.evaluate(async()=>{ localStorage.clear(); await new Promise(r=>{ const q=indexedDB.deleteDatabase('theactorpage_footage_lib'); q.onsuccess=q.onerror=q.onblocked=r; }); You.set('name','Sam Actor'); You.set('rep','North Star Talent'); }); await p.reload(); await p.waitForTimeout(500);
  let v=await p.innerText('#view');
- want(nm+': a first visit leads with ADD YOUR CLIPS, as many as you want; nothing uploaded', !!(await p.$('.card.first #addvids0'))&&/Bring in your clips\. Pick as many as you want, or a whole folder\./.test(v)&&/Nothing goes up until you tap UPLOAD/.test(v)&&/make it one file and send it/.test(v)&&!!(await p.$('.card.first #adddrive')), v.slice(0,300));
+ want(nm+': a first visit leads with ADD YOUR CLIPS, as many as you want; nothing uploaded', !!(await p.$('.card.first #addvids0'))&&/Bring in your clips\. Pick as many as you want, or a whole folder\./.test(v)&&/Nothing goes up until you tap UPLOAD/.test(v)&&/make it one file and send it/.test(v)&&!!(await p.$('.card.first input[data-adddrive]')), v.slice(0,300));
  await p.setInputFiles('#addvids0',[{name:'dock_scene.webm',mimeType:'video/webm',buffer:BUF},{name:'the_car.webm',mimeType:'video/webm',buffer:BUF},{name:'notes.webm',mimeType:'video/webm',buffer:Buffer.from('not a video')}]);
  await p.waitForFunction(()=>FOOTAGE.scan()&&!FOOTAGE.scan().busy,null,{timeout:30000}).catch(()=>{}); await p.waitForTimeout(200);
  v=await p.innerText('#view');
@@ -38,9 +38,9 @@ for(const [nm,vp,cs,share] of [['computer',{width:1280,height:900},'light',false
  /* SEND IT a piece */
  await p.click('[data-piece="'+keys[0]+'"]'); await p.waitForTimeout(600);
  if(share){ await p.click('#sendit'); await p.waitForTimeout(500);
-   const sh=await p.evaluate(()=>window.__shared); want(nm+': SEND IT on a piece: the share sheet, with the file', sh.length===1&&/\.webm:\d+:video\/webm/.test(sh[0][0])&&/Sent from your share sheet/.test(await p.innerText('#view')), sh); }
+   const sh=await p.evaluate(()=>window.__shared); want(nm+': SEND IT on a piece: the share sheet, with the file (MP4 where the browser makes it, a plain file type)', sh.length===1&&/\.(webm|mp4):\d+:video\/(webm|mp4)$/.test(sh[0][0])&&/Sent from your share sheet/.test(await p.innerText('#view')), sh); }
  else { const dl=p.waitForEvent('download',{timeout:8000}); await p.click('#sendit'); const d=await dl;
-   want(nm+': SEND IT with no share sheet: saves the file and says to attach it', /\.webm$/.test(d.suggestedFilename())&&/Saved to this device\. Attach it/.test(await p.innerText('#view')), d.suggestedFilename()); }
+   want(nm+': SEND IT with no share sheet: saves the file and says to attach it', /\.(webm|mp4)$/.test(d.suggestedFilename())&&/Saved to this device\. Attach it/.test(await p.innerText('#view')), d.suggestedFilename()); }
 
  /* a put-together */
  await p.evaluate(k=>{ const s=FootMap.addSet('Salt Road, the dock'); FootMap.toggleIn(s.id,k[0]); FootMap.toggleIn(s.id,k[1]); FOOTAGE.go('set',{set:s.id}); },keys); await p.waitForTimeout(500);
@@ -53,14 +53,14 @@ for(const [nm,vp,cs,share] of [['computer',{width:1280,height:900},'light',false
  await p.waitForFunction(()=>{ const o=FOOTAGE.one(); return o&&o.made; },null,{timeout:30000}).catch(()=>{});
  v=await p.innerText('#view');
  const m1=await p.evaluate(()=>{ const m=FOOTAGE.one().made; return {name:m.name,secs:m.secs,h:m.h,size:m.blob.size,type:m.blob.type}; });
- want(nm+': one file: named for the put-together, about the length of both, 540p', m1.name==='Salt Road, the dock.webm'&&m1.secs>=3.5&&m1.secs<=4.6&&m1.h<=540&&m1.size>2000, m1);
+ want(nm+': one file: named for the put-together, about the length of both, 540p', /^Salt Road, the dock\.(webm|mp4)$/.test(m1.name)&&m1.secs>=3.5&&m1.secs<=4.6&&m1.h<=540&&m1.size>2000, m1);
  const real=await p.evaluate(async()=>{ const b=FOOTAGE.one().made.blob, v=document.createElement('video'); v.src=URL.createObjectURL(b); v.muted=true; await new Promise(r=>{ v.onloadedmetadata=r; v.onerror=r; setTimeout(r,5000); }); if(!isFinite(v.duration)){ v.currentTime=1e6; await new Promise(r=>{ v.ontimeupdate=r; setTimeout(r,3000); }); } return {d:v.duration,w:v.videoWidth,h:v.videoHeight}; });
  want(nm+': it really is one video that plays, both clips long', real.d>3&&real.d<6&&real.w>0, real);
  want(nm+': SEND IT and SAVE IT right there', /SEND IT/.test(v)&&/SAVE IT/.test(v)&&/opens your share sheet/.test(v));
  if(share){ await p.click('#one_send'); await p.waitForTimeout(500); const sh=await p.evaluate(()=>window.__shared);
-   want(nm+': SEND IT: the share sheet, with the one file', sh.length===2&&/^Salt Road, the dock\.webm:\d+:video\/webm/.test(sh[1][0]), sh); }
+   want(nm+': SEND IT: the share sheet, with the one file', sh.length===2&&/^Salt Road, the dock\.(webm|mp4):\d+:video\/(webm|mp4)$/.test(sh[1][0]), sh); }
  else { const dl=p.waitForEvent('download',{timeout:8000}); await p.click('#one_save'); const d=await dl; const f=path.join(os.tmpdir(),'one_'+Date.now()+'.webm'); await d.saveAs(f); const sz=fs.statSync(f).size; fs.unlinkSync(f);
-   want(nm+': SAVE IT: the file, whole', d.suggestedFilename()==='Salt Road, the dock.webm'&&sz===m1.size, [d.suggestedFilename(),sz,m1.size]); }
+   want(nm+': SAVE IT: the file, whole', d.suggestedFilename()===m1.name&&sz===m1.size, [d.suggestedFilename(),sz,m1.size]); }
  /* again, with your name at the start */
  await p.click('#one_again'); await p.waitForTimeout(300); await p.check('#one_cardon'); await p.click('#one_go');
  await p.waitForFunction(()=>{ const o=FOOTAGE.one(); return o&&o.made; },null,{timeout:30000}).catch(()=>{});

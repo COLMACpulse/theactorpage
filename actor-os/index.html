@@ -569,9 +569,9 @@ h1{font-size:18px;letter-spacing:.11em;margin:0}
 <div class="section" id="cmpSec"><h3>Compare takes</h3><div class="inside" id="cutCompare"></div></div>
 <div class="section"><h3>Trim and compress</h3><div class="inside">
   <div id="cutWork"></div>
-</div></div><div class="section"><h3>Submission Sequence</h3><div class="inside"><div class="timeline" id="timeline"></div><div class="grid2"><div><label>Trim in (sec)</label><input id="trimIn" type="number" step=".1" value="0"></div><div><label>Trim out (sec)</label><input id="trimOut" type="number" step=".1" value="0"></div></div><div class="row"><button onclick="applyTrim()">APPLY TO SURVIVOR</button><button onclick="addSlate()">+ SLATE</button><a class="ghost" href="../slate/?from=actoros" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">SOLO SLATE</a></div></div></div></section>
+</div></div><div class="section"><h3>What you send, in order</h3><div class="inside"><div class="timeline" id="timeline"></div><div class="grid2"><div><label>Trim in (sec)</label><input id="trimIn" type="number" step=".1" value="0"></div><div><label>Trim out (sec)</label><input id="trimOut" type="number" step=".1" value="0"></div></div><div class="row"><button onclick="applyTrim()">TRIM THE KEPT TAKE</button><button onclick="addSlate()">+ SLATE</button><a class="ghost" href="../slate/?from=actoros" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">SOLO SLATE</a></div></div></div></section>
 <section id="save" class="panel">
-<div class="am">Get the performance onto this <span class="dvn">phone</span>. Browser storage is a cache. It can be cleared without warning. A take that only lives in here is not saved.</div>
+<div class="am">Save your takes to this <span class="dvn">phone</span>. A take that only lives in the browser can be wiped without warning, so it isn't saved until you save it here.</div>
 <div class="section"><h3>Bring in footage</h3><div class="inside">
   <div style="font-size:13px;color:var(--mut);line-height:1.55;margin-bottom:11px">
     Shot it on your phone? Send it over and it joins your takes. The file is stored
@@ -615,8 +615,10 @@ h1{font-size:18px;letter-spacing:.11em;margin:0}
   <div class="row" style="margin-top:9px"><button class="ghost" onclick="copySendNote()">COPY</button></div>
 </div></div>
 </section>
-<div class="bottom"><span>AMOAM UNDER THE HOOD</span><span>PROJECT HUB BRIDGE · OPTIONAL / FUTURE</span></div></div>
+</div>
 <script>
+/* take status as the actor reads it (stored as SURVIVOR / HOLD / DROP) */
+const stWord=s=>({SURVIVOR:'KEPT',HOLD:'HOLD',DROP:'DROPPED',PENDING:'NEW'}[s]||s||'');
 const KEY='actor_os_wired_v06';
 const state=Object.assign({job:{project:'Untitled Performance',role:'',due:'',instructions:'',research:''},takes:[],scene:1,destination:'REPRESENTATION',sequence:[],package:null},JSON.parse(localStorage.getItem(KEY)||'{}'));
 const _NULLEL={textContent:'',innerHTML:'',value:'',style:{},classList:{add(){},remove(){},contains(){return false}},
@@ -731,7 +733,7 @@ function renderCut(){
   const mine=(t.marks||[]).filter(m=>m.mine).length;
   return `${untriedFor(t,takes)}<div class="take ${t.status==='SURVIVOR'?'survivor':''}"><div style="flex:1;min-width:0">
    <b>${t.isSlate?'Slate':(t.imported?'Imported':'Take '+t.n)} &middot; ${esc2(String(t.scene||''))}</b>
-   <small>${t.status} &middot; <span style="color:${over?'#d9694e':(lim?'#5cae7e':'inherit')}">${fmtLen(len)}${lim?(over?' &middot; '+fmtLen(len-lim)+' over':' &middot; under the limit'):''}</span>${mine?' &middot; '+mine+' line'+(mine===1?'':'s')+' marked':''}</small>
+   <small>${stWord(t.status)} &middot; <span style="color:${over?'#d9694e':(lim?'#5cae7e':'inherit')}">${fmtLen(len)}${lim?(over?' &middot; '+fmtLen(len-lim)+' over':' &middot; under the limit'):''}</span>${mine?' &middot; '+mine+' line'+(mine===1?'':'s')+' marked':''}</small>
    ${readLine(t)}${t.trying?`<div class="tried">Tried: ${esc2(tryingLine(t))}</div>`:''}
    <input class="whyin" value="${esc2(t.why||'')}" placeholder="Why? Only you see this." oninput="setWhy('${t.id}',this.value)"></div>
    <div><button class="mini" onclick="setTake('${t.id}','SURVIVOR')">USE</button></div></div>`;}).join(''):'No takes yet.';
@@ -743,7 +745,7 @@ function renderCut(){
 function applyTrim(){let t=state.takes.find(t=>t.status==='SURVIVOR');if(!t)return alert('Pick the take you\'re keeping first.');t.trimIn=+$('trimIn').value||0;t.trimOut=+$('trimOut').value||0;localStorage.setItem(KEY,JSON.stringify(state));renderCut()}function addSlate(){state.sequence.push('SLATE');$('timeline').insertAdjacentHTML('beforeend','<div class=clip><b>SLATE</b><small>office-specific / actor-selected</small></div>')}
 function slatePreview(){const pts=[];for(let i=0;i<=10;i++){let u=i/10;let y=u<.4?.2+(.75-.2)*(3*(u/.4)**2-2*(u/.4)**3):u<.55?.75:.75+(.25-.75)*(3*((u-.55)/.45)**2-2*((u-.55)/.45)**3);pts.push(y.toFixed(2))}$('slateState').textContent='PAN Y · '+pts.join(' → ')}
 const profiles={ACTORS_ACCESS:['Actors Access','Eco Cast: up to 100 MB a clip, 5 clips'],CASTING_NETWORKS:['Casting Networks','Up to 300 MB: MP4, MOV, M4V'],BACKSTAGE:['Backstage','Up to 2 GB, one tape'],REPRESENTATION:['Agent or manager','Email takes about 25 MB; bigger as a link'],SOCIAL_VERTICAL:['Social, vertical','A 9:16 copy'],SOCIAL_LANDSCAPE:['Social, landscape','A 16:9 copy'],SAVE_MASTER:['Keep the original','Full quality']};
-function renderSend(){$('destinations').innerHTML=Object.entries(profiles).map(([k,v])=>`<button class="${state.destination===k?'active':''}" onclick="chooseDest('${k}')">${v[0]}<br><small>${v[1]}</small></button>`).join('');let n=state.takes.filter(t=>t.status==='SURVIVOR').length;$('sendCheck').innerHTML=`<div><b>${n?'A TAKE IS KEPT':'KEEP A TAKE FIRST'}</b><small>${n} selected scene(s) · the original stays as it is · going to ${profiles[state.destination][0]}</small></div><span class="pill">${n?'READY TO PACKAGE':'FIX'}</span>`}function chooseDest(k){state.destination=k;localStorage.setItem(KEY,JSON.stringify(state));renderSend()}window.chooseDest=chooseDest;
+function renderSend(){$('destinations').innerHTML=Object.entries(profiles).map(([k,v])=>`<button class="${state.destination===k?'active':''}" onclick="chooseDest('${k}')">${v[0]}<br><small>${v[1]}</small></button>`).join('');let n=state.takes.filter(t=>t.status==='SURVIVOR').length;$('sendCheck').innerHTML=`<div><b>${n?'A TAKE IS KEPT':'KEEP A TAKE FIRST'}</b><small>${n} selected scene(s) · the original stays as it is · going to ${profiles[state.destination][0]}</small></div><span class="pill">${n?'READY TO PACKAGE':'FIX'}</span>`}function chooseDest(k){state.destination=k;state.destinationSet=true;localStorage.setItem(KEY,JSON.stringify(state));renderSend()}window.chooseDest=chooseDest;
 function preparePackage(){let surv=state.takes.filter(t=>t.status==='SURVIVOR');if(!surv.length)return alert('Keep at least one take first.');state.package={id:'PKG-'+Date.now().toString(36).toUpperCase(),project:state.job.project,role:state.job.role,destination:state.destination,profile:profiles[state.destination][0],sequence:surv.map(t=>({scene:t.scene,take:t.n,sourceId:t.id,trimIn:t.trimIn||0,trimOut:t.trimOut||0})),masterPolicy:'IMMUTABLE',derivativePolicy:'FROM_MASTER_ONLY',preparedAt:new Date().toISOString(),deliveryStatus:'PREPARED',nativeRender:'REQUIRED_FOR_TRUE_COMPOSITION_AND_TCE'};localStorage.setItem(KEY,JSON.stringify(state));$('receipt').textContent=JSON.stringify(state.package,null,2)}
 async function sharePackage(){if(!state.package)return alert('Prepare package first.');let text=`ACTOR OS package ${state.package.id} · ${state.package.project} · ${profiles[state.destination][0]}`;if(navigator.share){try{await navigator.share({title:'ACTOR OS Package',text})}catch(e){}}else navigator.clipboard?.writeText(text);state.package.deliveryStatus='HANDOFF_INITIATED';localStorage.setItem(KEY,JSON.stringify(state));$('receipt').textContent=JSON.stringify(state.package,null,2)}
 function loadState(){for(let k of ['project','role','due','instructions','research'])if(state.job[k]!=null)$(k).value=state.job[k];renderJob();renderPrompt();renderTakes();renderSend()}loadState();
@@ -1423,7 +1425,7 @@ function renderSave(){
     <div style="flex:1;min-width:0">
       <b style="font-size:13px">${t.isSlate?'Slate':(t.imported?'Imported':'Take '+t.n)}</b>
       <div style="font-size:11px;color:var(--faint);margin-top:3px">
-        ${t.imported&&t.originalName?esc2(t.originalName)+' &middot; ':''}${t.secs||0}s &middot; ${(t.bytes/1048576).toFixed(1)} MB &middot; ${t.status}</div>
+        ${t.imported&&t.originalName?esc2(t.originalName)+' &middot; ':''}${t.secs||0}s &middot; ${(t.bytes/1048576).toFixed(1)} MB &middot; ${stWord(t.status)}</div>
       <div style="font-size:11px;margin-top:3px;color:${(t.savedToDevice&&!t.sessionOnly)?'#5cae7e':'#E0A23C'}">
         ${t.imported
            ? (t.sessionOnly?'in this session only; the original is still on this device'
@@ -1510,7 +1512,7 @@ async function previewSlateMove(){
 function saveSlateMove(){
  const m=window.__slateMoved; if(!m)return;
  const name=takeFilename(Object.assign({},m.take,{isSlate:true,type:m.blob.type}));
- const f=(typeof File!=='undefined')?new File([m.blob],name,{type:m.blob.type||'video/mp4'}):null;
+ const f=(typeof File!=='undefined')?new File([m.blob],name,{type:(m.blob.type||'video/mp4').split(';')[0]}):null;
  if(f && navigator.canShare && navigator.canShare({files:[f]}) && navigator.share){
   navigator.share({files:[f],title:name}).catch(()=>{});
   return;
@@ -1663,7 +1665,7 @@ async function cutRun(presetId){
 function cutSave(){
  const c=window.__cutOut; if(!c)return;
  const name=takeFilename(Object.assign({},c.take,{type:c.r.blob.type}));
- const f=(typeof File!=='undefined')?new File([c.r.blob],name,{type:c.r.blob.type||'video/mp4'}):null;
+ const f=(typeof File!=='undefined')?new File([c.r.blob],name,{type:(c.r.blob.type||'video/mp4').split(';')[0]}):null;
  if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
   navigator.share({files:[f],title:name}).catch(()=>{}); return;
  }
@@ -2136,7 +2138,7 @@ function renderSend(){
  if(sendMode()==='SEPARATE'){
   const missing=files.filter(t=>!t.savedToDevice).length;
   let h=`<div class="take" style="margin:0 0 11px"><div><b>${files.length} file${files.length===1?'':'s'}</b>
-    <small>${missing?missing+' not on your phone yet':'All on your phone. Ready to pick in the upload dialog.'}</small></div>
+    <small>${missing?missing+' not on your '+DEVICE+' yet':'All on your '+DEVICE+'. Ready to pick in the upload dialog.'}</small></div>
     <span class="pill" style="${missing?'':'color:#5cae7e;border-color:#5cae7e'}">${missing?'NOT READY':'READY'}</span></div>`;
   h+='<div style="display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden">';
   files.forEach(t=>{
@@ -2144,7 +2146,7 @@ function renderSend(){
      <div style="flex:1;min-width:0">
        <div style="font-family:var(--mono);font-size:12px;color:var(--ink);word-break:break-all">${esc2(takeFilename(t))}</div>
        <div style="font-size:11px;margin-top:3px;color:${t.savedToDevice?'#5cae7e':'#E0A23C'}">
-         ${t.savedToDevice?'on your phone':'browser only'} &middot; ${(t.bytes/1048576).toFixed(1)} MB &middot; ${t.secs||0}s</div>
+         ${t.savedToDevice?'on your '+DEVICE:'only in the browser'} &middot; ${(t.bytes/1048576).toFixed(1)} MB &middot; ${t.secs||0}s</div>
      </div>
      ${t.savedToDevice?'':`<button class="mini" style="border-color:#E0A23C;color:#E0A23C" onclick="saveTakeToDevice('${t.id}')">&#8681;</button>`}
    </div>`;
@@ -2240,7 +2242,7 @@ async function buildJoined(){
 function saveJoined(){
  const r=window.__joined; if(!r)return;
  const name=joinedName();
- const f=(typeof File!=='undefined')?new File([r.blob],name,{type:r.blob.type||'video/mp4'}):null;
+ const f=(typeof File!=='undefined')?new File([r.blob],name,{type:(r.blob.type||'video/mp4').split(';')[0]}):null;
  if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
   navigator.share({files:[f],title:name}).catch(()=>{}); return;
  }
@@ -3437,7 +3439,7 @@ window.videoConstraint=videoConstraint; window.audioConstraint=audioConstraint;
 function capabilityNote(){
  const el=document.getElementById('capNote'); if(!el)return;
  const bits=[];
- bits.push('<b>No cinematic mode.</b> Apple does not give it to any browser, on any '+
+ if(/iPhone|iPad|Macintosh/.test(navigator.userAgent)) bits.push('<b>No cinematic mode.</b> Apple does not give it to any browser, on any '+
    'device. If you want that depth, shoot on your phone and bring the file in; '+
    'everything else here still works on it.');
  const canListen=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
@@ -3644,7 +3646,7 @@ async function readTake(t,blob){ if(!window.TakeRead) throw Error('none'); if(t.
 function prevRead(t){ return (state.takes||[]).filter(x=>x!==t&&x.scene===t.scene&&x.read&&x.read.wpm&&x.n<t.n).sort((a,b)=>b.n-a.n)[0]||null; }
 function readHtml(t){ const r=t.read; if(!r) return ''; const p=prevRead(t);
  return TakeRead.words4(r,p?{wpm:p.read.wpm,n:p.n}:null).map(w=>'<div'+(/^Clipped/.test(w)?' class="rvclip"':'')+'>'+esc2(w)+'</div>').join('')
-  +'<small>Measured from the take\'s own sound. Pickups are good to about a tenth of a second; not checked against a stopwatch yet.</small>'; }
+  +'<small>Measured from the take\'s own sound. Times are good to about a tenth of a second.</small>'; }
 function readLine(t){ const r=t.read; if(!r) return ''; const W=[];
  if(r.wpm) W.push(r.wpm+' words a minute'); if(r.pickup!=null) W.push('pickups '+r.pickup.toFixed(1)+' s'); const cs=TakeRead.spans(r.clips).length; W.push(cs?'<span style="color:#d9694e">clipped in '+cs+' place'+(cs===1?'':'s')+'</span>':'no clipping');
  return '<div class="tried">'+W.join(' &middot; ')+'</div>'; }

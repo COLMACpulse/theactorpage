@@ -12,7 +12,7 @@ for(const [nm,cs] of [['desk',"light"],['deskdark','dark']]){
  const c=await b.newContext({viewport:{width:1280,height:860},colorScheme:cs,serviceWorkers:'block'}); const p=await c.newPage(); p.on('pageerror',e=>errs.push(nm+' '+e.message));
  await clean(p);
  let m=await p.innerText('#main');
- want(nm+': a first visit: Start here, two things', await p.evaluate(()=>document.body.dataset.view)==='first'&&/Start here\. Two things, then you're set\./.test(m)&&/1 · Your résumé/.test(m)&&/2 · One headshot/.test(m));
+ want(nm+': a first visit: Start here, two steps', await p.evaluate(()=>document.body.dataset.view)==='first'&&/Start here\. Two steps, then you're set\./.test(m)&&/1 · Your résumé/.test(m)&&/2 · One headshot/.test(m));
  want(nm+': light by day, dark at night, like the other tools', await p.evaluate(()=>getComputedStyle(document.body).backgroundColor)===(cs==='dark'?'rgb(18, 17, 16)':'rgb(236, 231, 220)'));
  if(nm==='desk'){
   await p.setInputFiles('#stRes',path.join(FX,'sam_actor_resume.txt')); await p.waitForTimeout(1200);

@@ -229,6 +229,12 @@ div.ppc{cursor:default}
 <div class="toast" id="toast"></div>
 <script src="../shared/icons.js"></script>
 <script src="../shared/savecode.js"></script>
+<script src="../shared/footcloud.js"></script>
+<script src="../device/store.js"></script>
+<script src="../shared/studiosync.js"></script>
+<script>/* keep your studio online from here too, if you turned it on: when you leave or switch away (at most every minute) */
+addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'&&window.StudioSync) StudioSync.auto(60000); });
+addEventListener('load',function(){ setTimeout(function(){ if(window.StudioSync) StudioSync.auto(); },4000); });</script>
 <script src="../shared/delivery.js"></script>
 <script src="request.js"></script>
 <script src="../shared/inbox.js"></script>
@@ -2025,7 +2031,7 @@ function repsView(){
   <div class="row" style="padding:4px 13px 12px;gap:6px;flex-wrap:wrap"><span class="note" style="margin:0;align-self:center">Send it:</span>${RepSheet.RHYTHMS.map(([k,l])=>`<button class="${st.rhythm===k?'act':'ghost act'} sm" onclick="repsRhythm('${k}')">${l}</button>`).join('')}</div></div>`;
  h+=`<div class="panel"><h2>${ch.first?'The first one':'What\'s new since '+esc(when)}</h2><div style="padding:6px 13px 12px">`+(ch.first?`<small class="note" style="margin:0">The whole sheet goes the first time. After that, only what changed.</small>`:ch.lines.length?`<ul style="margin:0;padding-left:18px">${ch.lines.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`:`<small class="note" style="margin:0">Nothing new yet.</small>`)+`</div>
   <div class="row" style="padding:0 13px 13px;gap:9px;flex-wrap:wrap"><button class="act" onclick="repsMail()">Email my reps</button><button class="ghost act" onclick="repsSave()">Save the sheet</button><button class="ghost act" onclick="repsCopy()">Copy it</button><button class="ghost act" onclick="repsSent()">I sent it</button></div>
-  <small class="note" style="display:block;padding:0 13px 12px">${to.length?'Email opens your mail app to '+esc(to.join(', '))+' with the short note. Attach the saved sheet.':'Add your reps above, with their emails, and Email goes straight to them.'} Tap I SENT IT after, so next time only the new things show.</small></div>`;
+  <small class="note" style="display:block;padding:0 13px 12px">${to.length?'Email opens your mail app to '+esc(to.join(', '))+' with the short note. Attach the saved sheet.':'Add your reps above, with their emails, and Email goes straight to them.'} Tap I SENT IT after, so next time only what's new shows.</small></div>`;
  h+=`<div class="panel"><h2>In your words</h2><div class="form">
   <label>What I'm right for, with commas</label><input value="${esc((y.types||[]).join(', '))}" placeholder="cop, dad, rancher, small town" onchange="repsList('types',this.value)">
   <label style="margin-top:10px">What I want more of</label><input value="${esc((y.wantMore||[]).join(', '))}" placeholder="westerns, dark drama, guest stars on procedurals" onchange="repsList('wantMore',this.value)">
@@ -3299,15 +3305,16 @@ function onlinePanel(){
  }
  const when=o.updated?new Date(o.updated).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
  h+=o.live?`<div class="sensor-live" style="padding:11px 13px 0"><b style="color:var(--good)">LIVE</b> at <a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(host)}</a>${when?` <small class="note">· updated ${esc(when)}</small>`:''}</div>`
-   :`<div style="padding:11px 13px 0"><b>Not up right now.</b> ${esc(host)} is still yours.</div>`;
+   :(o.updated||o.wasLive)?`<div style="padding:11px 13px 0"><b>Not up right now.</b> ${esc(host)} is still yours.</div>`
+   :`<div style="padding:11px 13px 0"><b>Not online yet.</b> ${esc(host)} is yours, ready for your page.</div>`;
  h+=`<div style="padding:11px 13px;display:grid;gap:9px;max-width:560px">
    <small class="note" style="margin:0">Changed something here? Tap ${o.live?'UPDATE':'PUBLISH'} and the live page matches this one.</small>
    <div class="row" style="padding:0;gap:9px;flex-wrap:wrap">
-    <button class="act" onclick="goOnline()" ${ON.busy?'disabled':''}>${ON.busy?'Sending…':o.live?'Update':'Publish'}</button>
+    <button class="act" id="onpub" onclick="goOnline()" ${ON.busy?'disabled':''}>${ON.busy?'Sending…':o.live?'Update':'Publish'}</button>
     ${o.live?`<button class="ghost act sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(o.url)}').then(()=>toast('Link copied'))">Copy link</button><button class="ghost act sm" onclick="takeDown()" ${ON.busy?'disabled':''}>Take it down</button>`:''}
     <button class="ghost act sm" onclick="ON.showBackup=!ON.showBackup;render()">${ON.showBackup?'Hide':'Show'} backup code</button>
    </div>${step}${err}
-   ${ON.showBackup&&o.backup?`<div style="border:1px dashed var(--tung);padding:10px 12px;border-radius:8px"><small class="note" style="margin:0 0 6px;display:block">Your backup code. Save it somewhere that isn't this phone (a note, an email to yourself). With it, a new phone can update your page.</small><code style="font-size:15px;letter-spacing:.06em;user-select:all">${esc(o.backup)}</code>${window.SaveCode?SaveCode.html(o.name,o.backup):''}</div>`:''}
+   ${ON.showBackup&&o.backup?`<div style="border:1px dashed var(--tung);padding:10px 12px;border-radius:8px"><small class="note" style="margin:0 0 6px;display:block">Your backup code. Save it somewhere that isn't this device (your passwords, a note, an email to yourself). With it, another phone or computer can sign in and update your page.</small><code style="font-size:15px;letter-spacing:.06em;user-select:all">${esc(o.backup)}</code>${window.SaveCode?SaveCode.html(o.name,o.backup):''}</div>`:''}
   </div></div>`;
  return h;
 }
