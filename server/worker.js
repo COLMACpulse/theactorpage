@@ -19,6 +19,7 @@
      DELETE /api/sites/<name>                      takes it down (name kept)    (key)
      POST   /api/recover      {name, backup}       -> {key} a key for this computer; the others keep working (Oct 31)
    Pages: <name>.<zone>/<path>, or /s/<name>/<path> on any host (for testing).
+   The site itself: <zone>/<path>, from SITE_ORIGIN (GitHub Pages); www.<zone> goes there.
 
    FOOTAGE ONLINE (Oct 28): an actor's own clips, the originals, private. Same key as the page. Only they can list them or
    get a link to play one; a link lasts 6 hours. LIB_MB each (5 GB to start). Big files go up in 25 MB parts, one after
@@ -330,6 +331,21 @@ async function serve(req, env, name, path) {
   return new Response(req.method === 'HEAD' ? null : o.body, { status, headers: h });
 }
 
+/* THEACTORPAGE.COM ITSELF (Dec 21): the site, served from where it's built (GitHub Pages, SITE_ORIGIN), at the short
+   address. colmacpulse.github.io/theactorpage keeps working too, so nobody's work is stranded there: sign in at
+   theactorpage.com and your studio comes over. Only reading: GET and HEAD. A redirect back to the long address is turned
+   into the short one. www goes to theactorpage.com. */
+async function front(req, env, url, zone) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Not here.', { status: 405, headers: { allow: 'GET, HEAD' } });
+  const site = String(env.SITE_ORIGIN || '').replace(/\/$/, ''); if (!site) return new Response('THEACTORPAGE', { status: 404 });
+  const fwd = new Headers(); ['range', 'if-none-match', 'if-modified-since', 'accept', 'accept-encoding', 'accept-language'].forEach(k => { const v = req.headers.get(k); if (v) fwd.set(k, v); });
+  const r = await fetch(site + url.pathname + url.search, { method: req.method, headers: fwd, redirect: 'manual', cf: { cacheTtl: 120, cacheEverything: true } });
+  const h = new Headers(r.headers); ['set-cookie', 'x-github-request-id', 'x-fastly-request-id', 'x-served-by', 'x-cache', 'x-cache-hits', 'x-timer', 'via'].forEach(k => h.delete(k));
+  const loc = h.get('location'); if (loc && loc.startsWith(site)) h.set('location', 'https://' + zone + loc.slice(site.length));
+  h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin');
+  return new Response(req.method === 'HEAD' ? null : r.body, { status: r.status, headers: h });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), H = cors(req, env);
@@ -338,9 +354,10 @@ export default {
     if (zone && host.endsWith('.' + zone)) { const sub = host.slice(0, -zone.length - 1);
       if (sub === 'api') { const v = url.pathname.match(/^\/v\/([a-z0-9-]+)\/([\w-]+)$/); if (v) return play(req, env, url, v[1], v[2], H);
         return url.pathname.startsWith('/api/') ? api(req, env, url, H) : no('Not here.', 404, H); }
-      if (sub === 'www') return Response.redirect(env.HOME_URL || ('https://' + zone + '/'), 301);
+      if (sub === 'www') return Response.redirect('https://' + zone + url.pathname + url.search, 301);
       if (!sub.includes('.')) return serve(req, env, sub, url.pathname); }
     if (url.pathname.startsWith('/api/')) return api(req, env, url, H);
+    if (zone && host === zone) return front(req, env, url, zone);
     const v = url.pathname.match(/^\/v\/([a-z0-9-]+)\/([\w-]+)$/); if (v) return play(req, env, url, v[1], v[2], H);
     const s = url.pathname.match(/^\/s\/([a-z0-9-]+)(\/.*)?$/); if (s) return serve(req, env, s[1], s[2] || '/');
     return new Response('THEACTORPAGE', { status: 404, headers: { 'content-type': 'text/plain' } });

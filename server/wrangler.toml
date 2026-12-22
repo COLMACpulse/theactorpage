@@ -4,11 +4,12 @@ main = "worker.js"
 compatibility_date = "2024-09-23"
 workers_dev = false
 
-# api.theactorpage.com and every name.theactorpage.com. Needs the domain on this Cloudflare account,
+# api.theactorpage.com, every name.theactorpage.com, and theactorpage.com itself (the site, Dec 21). Needs the domain on this Cloudflare account,
 # a proxied DNS record for api and a proxied wildcard (*) record.
 routes = [
   { pattern = "api.theactorpage.com/*", zone_name = "theactorpage.com" },
-  { pattern = "*.theactorpage.com/*", zone_name = "theactorpage.com" }
+  { pattern = "*.theactorpage.com/*", zone_name = "theactorpage.com" },
+  { pattern = "theactorpage.com/*", zone_name = "theactorpage.com" }
 ]
 
 [[r2_buckets]]
@@ -24,4 +25,6 @@ MAX_SITE_MB = "400"
 # Footage online: each actor's own clips, private (Col, Oct 28: a free amount each). 5 GB; big files go up in 25 MB parts.
 LIB_MB = "5120"
 PART_MB = "25"
-HOME_URL = "https://colmacpulse.github.io/theactorpage/"
+HOME_URL = "https://theactorpage.com/"
+# theactorpage.com shows the site from here (GitHub Pages); the long address keeps working
+SITE_ORIGIN = "https://colmacpulse.github.io/theactorpage"

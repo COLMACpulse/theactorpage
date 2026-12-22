@@ -27,7 +27,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Test the host
         working-directory: server
-        run: node tests/host_tests.js && node tests/lib_tests.js && node tests/studio_tests.js
+        run: node tests/host_tests.js && node tests/lib_tests.js && node tests/studio_tests.js && node tests/front_tests.js
       - name: Storage (made once)
         if: env.HAS_TOKEN == 'true'
         working-directory: server
@@ -40,8 +40,8 @@ jobs:
           H="Authorization: Bearer $CF_TOKEN"
           ZID=$(curl -fsS -H "$H" "https://api.cloudflare.com/client/v4/zones?name=$ZONE" | jq -r '.result[0].id')
           if [ -z "$ZID" ] || [ "$ZID" = "null" ]; then echo "$ZONE isn't on this Cloudflare account yet."; exit 1; fi
-          for N in api '*'; do
-            FQDN="$N.$ZONE"; [ "$N" = '*' ] && FQDN="*.$ZONE"
+          for N in api '*' '@'; do
+            FQDN="$N.$ZONE"; [ "$N" = '*' ] && FQDN="*.$ZONE"; [ "$N" = '@' ] && FQDN="$ZONE"
             HAVE=$(curl -fsS -H "$H" "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records?name=$(printf %s "$FQDN" | jq -sRr @uri)" | jq '.result | length')
             if [ "$HAVE" = "0" ]; then
               curl -fsS -X POST -H "$H" -H "Content-Type: application/json" "https://api.cloudflare.com/client/v4/zones/$ZID/dns_records" \
@@ -65,3 +65,10 @@ jobs:
             if curl -fsS "https://api.$ZONE/api/names/health-check-name" | grep -q '"free"'; then echo "the host answers"; exit 0; fi; sleep 10
           done
           echo "deployed, but api.$ZONE didn't answer yet (DNS can take a few minutes)"
+      - name: Check theactorpage.com shows the site
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsSL "https://$ZONE/" | grep -qi 'THEACTORPAGE'; then echo "::notice::https://$ZONE/ shows the site"; exit 0; fi; sleep 10
+          done
+          echo "::warning::https://$ZONE/ doesn't show the site yet: $(curl -sSI https://$ZONE/ | head -3 | tr '\r\n' '  ')"
