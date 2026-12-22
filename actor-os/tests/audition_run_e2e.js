@@ -14,7 +14,7 @@ const FX = path.join(__dirname, '..', '..', 'shared', 'fixtures');
   const body = () => p.innerText('body');
   want('no developer labels on the screen', !/UNDER THE HOOD|AMOAM|HUB BRIDGE|OPTIONAL \/ FUTURE/.test(await body()));
   const sides = fs.readFileSync(path.join(FX, 'low_tide_pasted.txt'), 'utf8');
-  const email = 'Hi Sam,\nPlease self-tape for LOW TIDE (feature), role of ANNA VOSS.\nDue Friday 1/8/27 by 5pm PT.\nSlate with name, height and location. Two takes max, eyeline just off camera. Upload to Eco Cast.\nThanks, Dana Pell Casting\n\n' + sides;
+  const email = 'Hi Sam,\nPlease self-tape for LOW TIDE (feature), role of ANNA VOSS.\nDue Friday 1/8/27 by 5pm PT.\nSlate with name, height and location. Two takes max, eyeline just off camera. Upload to Eco Cast.\nPlease label your file LASTNAME_FIRSTNAME_ROLE. MP4 only, under 100MB.\nThanks, Dana Pell Casting\n\n' + sides;
   await p.click('#fPaste'); await p.fill('#fPasteText', email); await p.click('#fRead'); await p.waitForTimeout(2000);
   let t = await body();
   want('the card: due date, role, LOW TIDE and the office (not a line from the sides)', /DUE FRI, JAN 8/.test(t) && /LOW TIDE · Dana Pell Casting/.test(t) && !/rusted trawler/.test(t.split('Your days')[0]), t.slice(0, 400));
@@ -37,7 +37,14 @@ const FX = path.join(__dirname, '..', '..', 'shared', 'fixtures');
   await p.click('button:has-text("SEND")'); await p.waitForTimeout(1800);
   t = await body();
   want('SEND: the take says KEPT; where it goes is Actors Access (from "Eco Cast")', /KEPT/.test(t) && !/SURVIVOR/.test(t) && await p.evaluate(() => state.destination) === 'ACTORS_ACCESS' && !!(await p.$('[data-dest="ACTORS_ACCESS"].picked')));
-  want('SEND: named for casting, ready to upload, plain words about saving', /TAKE_Anna Voss_Tk1\.(mp4|webm)/.test(t) && /READY TO UPLOAD/.test(t) && !/cache/i.test(t));
+  want('THEIR FILE RULES, no name yet: ONE THING FIRST, says exactly what to add', /ONE THING FIRST/.test(t) && /needs your name\. Add it under The details, NAME AS CASTING SEES IT/.test(t) && /NAME AS CASTING SEES IT/.test(t), t.slice(t.indexOf('READY TO UPLOAD'), t.indexOf('READY TO UPLOAD') + 400));
+  await p.evaluate(() => { const n = document.getElementById('actorName'); n.value = 'Sam Actor'; n.dispatchEvent(new Event('input')); renderSend(); }); await p.waitForTimeout(500);
+  t = await body();
+  want('with your name: MATCHES WHAT THEY ASKED: named their way, MP4, under 100 MB', /MATCHES WHAT THEY ASKED/.test(t) && /Named their way: Actor_Sam_AnnaVoss\.mp4/.test(t) && /MP4, as they asked/.test(t) && /Under their 100 MB/.test(t) && /Your file is right\. The rest is your performance\./.test(t), t.slice(t.indexOf('READY TO UPLOAD'), t.indexOf('READY TO UPLOAD') + 500));
+  if (process.env.SHOTS) { await p.locator('#sendList .askbox').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOTS + '/matches.png' }); }
+  want('the file itself carries their name', /Actor_Sam_AnnaVoss\.mp4/.test(await p.innerText('#sendList')) && /READY TO UPLOAD/.test(t) && !/cache/i.test(t));
+  await p.evaluate(() => { const n = document.getElementById('actorName'); n.value = ''; localStorage.removeItem('actor_os_name'); localStorage.setItem('theactorpage_you_v1', JSON.stringify({ name: 'Riley Hart' })); renderSend(); }); await p.waitForTimeout(300);
+  want('no name typed here: your name from your studio on this device', /Hart_Riley_AnnaVoss\.mp4/.test(await p.innerText('#sendList')), (await p.innerText('#sendList')).slice(0, 200));
   want('nothing sideways, no errors, no pop-ups', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && !E.length, E);
   /* other ways casting writes it */
   const V = [

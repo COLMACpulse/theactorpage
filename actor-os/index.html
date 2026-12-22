@@ -95,6 +95,7 @@ body:has(#hotbar) #stage .sTop{top:calc(env(safe-area-inset-top) + 48px)}
 .sBottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;
  gap:12px;padding:14px 14px calc(20px + env(safe-area-inset-bottom));
  background:linear-gradient(to top,rgba(0,0,0,.78),transparent)}
+.askbox{border:1.5px solid #5cae7e;border-radius:12px;padding:12px 14px;margin:0 0 12px;display:grid;gap:7px}.askbox.no{border-color:#E0A23C}.askbox>b{font-size:13px;letter-spacing:.16em;color:#5cae7e}.askbox.no>b{color:#E0A23C}.askl{display:flex;gap:9px;font-size:14px;line-height:1.35}.askl i{font-style:normal;font-weight:700;color:#5cae7e;flex:none}.askl.n i{color:#E0A23C}.askl span{word-break:break-word}.askbox small{color:var(--dim,#9a9a9a);font-size:13px}
 .sRec{width:74px;height:74px;border-radius:50%;background:#d9694e;border:4px solid rgba(255,255,255,.85);cursor:pointer}
 .sRec.rec{background:#fff;border-radius:16px;width:60px;height:60px}
 /* prompter: readable at arm's length, which is the whole point */
@@ -2093,6 +2094,7 @@ function offRead(text){
  state.job=state.job||{}; state.job.instructions=text; try{ const f=document.getElementById('instructions'); if(f) f.value=text; }catch(e){}
  if(!window.Delivery){ return; }
  const d=Delivery.read(text); state.job.delivery=d;
+ try{ const fr=window.FileRule?FileRule.read(text):null; if(fr) state.job.fileRule=fr; }catch(e){}   /* how they want the file named (Dec 21) */
  if(d.mode){ state.job.sendMode=d.mode; state.job.sendFrom='office'; }
  if(d.maxMB) state.job.fitMB=d.maxMB;
  if(d.maxSecs&&!limitSecs()) state.job.limit=fmtLen(d.maxSecs);
@@ -2131,13 +2133,14 @@ function renderSend(){
  }
  const el=$('sendList'); if(!el||el===_NULLEL)return;
  const files=orderedForSend();
+ const verdict=files.length?theyAskedBox(files):'';
  if(!files.length){
   el.innerHTML='<div class="am" style="margin:0">Nothing kept yet. Shoot a take and keep it.</div>';
   const n=$('sendNote'); if(n&&n.value!==undefined)n.value=''; return;
  }
  if(sendMode()==='SEPARATE'){
   const missing=files.filter(t=>!t.savedToDevice).length;
-  let h=`<div class="take" style="margin:0 0 11px"><div><b>${files.length} file${files.length===1?'':'s'}</b>
+  let h=verdict+`<div class="take" style="margin:0 0 11px"><div><b>${files.length} file${files.length===1?'':'s'}</b>
     <small>${missing?missing+' not on your '+DEVICE+' yet':'All on your '+DEVICE+'. Ready to pick in the upload dialog.'}</small></div>
     <span class="pill" style="${missing?'':'color:#5cae7e;border-color:#5cae7e'}">${missing?'NOT READY':'READY'}</span></div>`;
   h+='<div style="display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:9px;overflow:hidden">';
@@ -2170,7 +2173,7 @@ function renderSend(){
     <input id="joinFit" type="number" min="1" step="1" inputmode="numeric" placeholder="no limit" value="${esc2(fitCap())}" style="width:100px" oninput="setFitCap(this.value)"> <span style="color:var(--mut)">MB</span></div>`;
   h+=`<div class="row" style="gap:8px;flex-wrap:wrap"><button onclick="buildJoined()">&#9654; BUILD THE FILE</button></div>`;
   h+=`<div id="joinOut" style="margin-top:11px"></div>`;
-  el.innerHTML=h;
+  el.innerHTML=verdict+h;
  }
  const note=$('sendNote');
  if(note&&note.value!==undefined){
@@ -2198,9 +2201,27 @@ async function checkSendFiles(){
   await runCheck(b,id,takeFilename(t),t.secs);
  }
 }
+/* MATCHES WHAT THEY ASKED (Col, Dec 21: "heres my performance. im in it, or not. dont let me second guess myself
+   because of file format"). Each of their rules, checked against your files, in one box. */
+function theyAskedBox(files){
+ const L=[], j=state.job||{}, d=j.delivery||{}, fr=j.fileRule;
+ if(fr&&fr.tokens&&fr.tokens.length>=2){ const rn=ruleName(files[0]);
+  if(rn&&rn.missing.length) L.push({ok:false,t:'Named their way ('+fr.tokens.join(fr.sep)+') needs '+rn.missing.join(' and ')+'. Add it under The details, NAME AS CASTING SEES IT.'});
+  else L.push({ok:true,t:'Named their way: '+esc2(takeFilename(files[0]))}); }
+ else L.push({ok:true,t:'They didn\'t say how to name it. Named the way casting sites expect: '+esc2(takeFilename(files[0]))});
+ if(fr&&fr.ext){ const mine=/webm/.test((files[0].type||''))?'webm':'mp4';
+  if(fr.ext===mine) L.push({ok:true,t:mine.toUpperCase()+', as they asked'});
+  else L.push({ok:false,t:'They asked for '+fr.ext.toUpperCase()+'. Your file is '+mine.toUpperCase()+'.'+(fr.ext==='mov'&&mine==='mp4'?' Most upload pages take MP4 too; if theirs refuses it, export it from your phone\'s editor as MOV.':'')}); }
+ if(d.maxMB){ const big=files.filter(t=>t.bytes&&t.bytes>d.maxMB*1048576); L.push(big.length?{ok:false,t:big.length+' file'+(big.length===1?' is':'s are')+' over their '+d.maxMB+' MB. CUT makes it fit.'}:{ok:true,t:'Under their '+d.maxMB+' MB'}); }
+ if(d.maxSecs){ const long=files.filter(t=>!isSlate(t)&&t.secs&&t.secs>d.maxSecs); L.push(long.length?{ok:false,t:long.length+' take'+(long.length===1?' is':'s are')+' over their '+fmtLen(d.maxSecs)+'.'}:{ok:true,t:'Under their '+fmtLen(d.maxSecs)}); }
+ if(d.files||d.slate){ const w=window.Delivery?Delivery.words(d):''; if(w) L.push({ok:true,t:w+', as they asked'}); }
+ const good=L.every(x=>x.ok);
+ return `<div class="askbox ${good?'ok':'no'}"><b>${good?'MATCHES WHAT THEY ASKED':'ONE THING FIRST'}</b>`+L.map(x=>`<div class="askl ${x.ok?'y':'n'}"><i>${x.ok?'&#10003;':'!'}</i><span>${x.t}</span></div>`).join('')+(good?'<small>Your file is right. The rest is your performance.</small>':'')+`</div>`;
+}
 function joinedName(){
  const who=actorName()||'TAKE', role=titleCase(currentRole()||'');
  const ty=window.__joined?window.__joined.blob.type:((window.ActorCompress&&ActorCompress.mime)?ActorCompress.mime():'');
+ { const rn=ruleName({type:ty},true); if(rn&&!rn.missing.length) return rn.name; }
  const ext=/webm/.test(ty)?'webm':'mp4';
  return [who,role,'Selftape'].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g,'-')+'.'+ext;
 }
@@ -2836,11 +2857,21 @@ async function boothClear(){
    Their own instruction sheet asks for separate files per take, which is what
    this produces. */
 function actorName(){
- const n=($('actorName')&&$('actorName').value)||localStorage.getItem('actor_os_name')||'';
+ let n=($('actorName')&&$('actorName').value)||localStorage.getItem('actor_os_name')||'';
+ /* your name from your studio, if it's on this device (Dec 21) */
+ if(!n.trim()){ try{ const y=JSON.parse(localStorage.getItem('theactorpage_you_v1')||'null'); if(y&&y.name) n=y.name; }catch(e){} }
  return n.trim();
 }
 function titleCase(x){ return String(x||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()); }
+/* their way, when they said one (shared/filerule.js); the usual way when they didn't */
+function ruleName(t,joined){
+ const fr=state.job&&state.job.fileRule; if(!fr||!fr.tokens||fr.tokens.length<2||!window.FileRule) return null;
+ const ty=(t&&t.type)||'', ext=/webm/.test(ty)?'webm':'mp4';
+ let sc=''; try{ if(typeof scenes==='function'&&scenes().length>1&&t&&t.scene) sc=String(t.scene); }catch(e){}
+ return FileRule.name(fr,{name:actorName(),role:(typeof currentRole==='function'?currentRole():'')||'',project:(typeof jobName==='function'?jobName():'')||'',take:joined?1:(t&&t.n)||1,slate:!!(t&&t.isSlate),scene:sc,ext:ext});
+}
 function takeFilename(t){
+ const rn=ruleName(t); if(rn&&!rn.missing.length) return rn.name;
  const who=actorName().replace(/\s+/g,' ').trim();
  const role=titleCase((typeof currentRole==='function'?currentRole():'')||'');
  const ext=(t.type||'').includes('webm')?'webm':'mp4';
@@ -3742,6 +3773,7 @@ document.addEventListener('keydown',e=>{
 <script src="../memorizer/engine.js"></script>
 <script src="steps.js"></script>
 <script src="../shared/icons.js"></script>
+<script src="../shared/filerule.js"></script>
 <script src="front.js"></script>
 <script src="../shared/view.js"></script>
 </body></html>

@@ -22,7 +22,7 @@
   const office = () => (req() && req().office) || '';
   const dueISO = () => (ST().job && /^\d{4}-\d{2}-\d{2}$/.test(ST().job.due || '')) ? ST().job.due : '';
   const asked = () => { const L = []; try { const d = ST().job && ST().job.delivery; const w = d && window.Delivery ? Delivery.words(d) : ''; if (w) L.push(w); } catch (e) { }
-    const r = req(); (r && r.directions || []).slice(0, 3).forEach(x => L.push(typeof x === 'string' ? x : (x.text || ''))); return L.filter(Boolean).slice(0, 3); };
+    const r = req(); (r && r.directions || []).slice(0, 3).forEach(x => L.push(typeof x === 'string' ? x : (x.text || ''))); return L.filter(Boolean).slice(0, 4); };
   const speeches = t => (String(t || '').match(/^[ \t]*[A-Z][A-Z0-9 .'\-]{1,30}(?:\s*\([^)]*\))?[ \t]*\n[ \t]*\S/gm) || []).length;
   /* the sides start at the first scene heading, or the first character's name over a line: the email above them isn't sides */
   const sidesPart = t => { const h = t.search(/^[ \t]*(?:INT\.?\/EXT|INT|EXT|I\/E)[.\s]/m), c = t.search(/^[ \t]*[A-Z][A-Z0-9 .'\-]{1,30}(?:\s*\([^)]*\))?[ \t]*\n[ \t]*\S/m), i = h >= 0 ? h : c; return i > 0 ? t.slice(i) : t; };
