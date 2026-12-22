@@ -2205,7 +2205,9 @@ async function checkSendFiles(){
    because of file format"). Each of their rules, checked against your files, in one box. */
 function theyAskedBox(files){
  const L=[], j=state.job||{}, d=j.delivery||{}, fr=j.fileRule;
- if(fr&&fr.tokens&&fr.tokens.length>=2){ const rn=ruleName(files[0]);
+ if(fr&&fr.labels&&fr.labels.length){ const N=files.map(t=>ruleName(t)), miss=N.some(x=>x&&x.missing.length);
+  L.push(miss?{ok:false,t:'They named the clips '+fr.labels.map(esc2).join(', ')+'. You have more clips than they named; the extra ones are named to match.'}:{ok:true,t:'Labeled their way: '+N.map(x=>esc2(x.name)).join(', ')}); }
+ else if(fr&&fr.tokens&&fr.tokens.length>=2){ const rn=ruleName(files[0]);
   if(rn&&rn.missing.length) L.push({ok:false,t:'Named their way ('+fr.tokens.join(fr.sep)+') needs '+rn.missing.join(' and ')+'. Add it under The details, NAME AS CASTING SEES IT.'});
   else L.push({ok:true,t:'Named their way: '+esc2(takeFilename(files[0]))}); }
  else L.push({ok:true,t:'They didn\'t say how to name it. Named the way casting sites expect: '+esc2(takeFilename(files[0]))});
@@ -2865,10 +2867,12 @@ function actorName(){
 function titleCase(x){ return String(x||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()); }
 /* their way, when they said one (shared/filerule.js); the usual way when they didn't */
 function ruleName(t,joined){
- const fr=state.job&&state.job.fileRule; if(!fr||!fr.tokens||fr.tokens.length<2||!window.FileRule) return null;
+ const fr=state.job&&state.job.fileRule; if(!fr||!window.FileRule||!((fr.tokens&&fr.tokens.length>=2)||(fr.labels&&fr.labels.length))) return null;
  const ty=(t&&t.type)||'', ext=/webm/.test(ty)?'webm':'mp4';
- let sc=''; try{ if(typeof scenes==='function'&&scenes().length>1&&t&&t.scene) sc=String(t.scene); }catch(e){}
- return FileRule.name(fr,{name:actorName(),role:(typeof currentRole==='function'?currentRole():'')||'',project:(typeof jobName==='function'?jobName():'')||'',take:joined?1:(t&&t.n)||1,slate:!!(t&&t.isSlate),scene:sc,ext:ext});
+ let sc='', no=1; try{ if(typeof scenes==='function'&&scenes().length>1&&t&&t.scene) sc=String(t.scene);
+  if(t&&t.scene){ const L=scenes().map(x=>x&&x.name!=null?x.name:x), i=L.indexOf(t.scene); no=i>=0?i+1:(+((String(t.scene).match(/\d+/)||[])[0])||1); } }catch(e){}
+ let dupe=false; try{ dupe=!joined&&t&&!t.isSlate&&orderedForSend().filter(x=>!isSlate(x)&&x.scene===t.scene).length>1; }catch(e){}
+ return FileRule.name(fr,{name:actorName(),role:(typeof currentRole==='function'?currentRole():'')||'',project:(typeof jobName==='function'?jobName():'')||'',take:joined?1:(t&&t.n)||1,slate:!!(t&&(t.isSlate||isSlate(t))),scene:sc,sceneNo:no,dupe:dupe,ext:ext});
 }
 function takeFilename(t){
  const rn=ruleName(t); if(rn&&!rn.missing.length) return rn.name;

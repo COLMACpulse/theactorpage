@@ -24,6 +24,11 @@
   const asked = () => { const L = []; try { const d = ST().job && ST().job.delivery; const w = d && window.Delivery ? Delivery.words(d) : ''; if (w) L.push(w); } catch (e) { }
     const r = req(); (r && r.directions || []).slice(0, 3).forEach(x => L.push(typeof x === 'string' ? x : (x.text || ''))); return L.filter(Boolean).slice(0, 4); };
   const speeches = t => (String(t || '').match(/^[ \t]*[A-Z][A-Z0-9 .'\-]{1,30}(?:\s*\([^)]*\))?[ \t]*\n[ \t]*\S/gm) || []).length;
+  /* sides pasted in: a scene heading, or a real run of dialogue. Capital-letter lines alone aren't sides: an Eco Cast
+     page is full of them (names, roles, headings) (Dec 21: a real Eco Cast paste was read as sides and cut short) */
+  const sidesIn = t => { t = String(t || ''); if (/^[ \t]*(?:INT\.?\/EXT|INT|EXT|I\/E)[.\s]/m.test(t)) return true;
+    const sp = (t.match(/^[ \t]*[A-Z][A-Z0-9 .'\-]{1,30}(?:\s*\([^)]*\))?[ \t]*\n[ \t]*[A-Z][a-z][^\n]{8,}/gm) || []);
+    return sp.length >= 4 && new Set(sp.map(x => x.split('\n')[0].trim())).size <= Math.max(2, sp.length / 2); };
   /* the sides start at the first scene heading, or the first character's name over a line: the email above them isn't sides */
   const sidesPart = t => { const h = t.search(/^[ \t]*(?:INT\.?\/EXT|INT|EXT|I\/E)[.\s]/m), c = t.search(/^[ \t]*[A-Z][A-Z0-9 .'\-]{1,30}(?:\s*\([^)]*\))?[ \t]*\n[ \t]*\S/m), i = h >= 0 ? h : c; return i > 0 ? t.slice(i) : t; };
   const learned = () => { const k = 'aos_learn_' + (window.SHELF_ID || ''); try { return localStorage.getItem(k) || null; } catch (e) { return null; } };
@@ -61,7 +66,7 @@
     } else {
       const S = steps(), nx = S.find(x => !x.done) || S[3], d = dueISO(), A = asked();
       let dueTxt = ''; try { if (d && typeof dueSay === 'function') { const x = document.createElement('div'); x.innerHTML = String(dueSay(d)); dueTxt = x.textContent.trim(); } } catch (e) { }
-      if (dueTxt && !/^due\b/i.test(dueTxt)) dueTxt = 'Due ' + dueTxt;
+      if (dueTxt && !/^(?:was\s+)?due\b/i.test(dueTxt)) dueTxt = 'Due ' + dueTxt;
       H.innerHTML = '<div class="fcard due" data-stick><span class="fk">' + esc(d ? (dueTxt || 'Due ' + d).toUpperCase() : 'NO DUE DATE YET') + '</span>'
         + '<b class="fh" id="fRole">' + esc(role() || 'YOUR ROLE') + '</b>'
         + ((show() || office()) ? '<p class="fp">' + esc([show(), office()].filter(Boolean).join(' · ')) + '</p>' : '')
@@ -112,26 +117,26 @@
   /* what they asked for, in their own words: the sentences of the email about the slate, takes, framing, the reader,
      wardrobe and where it goes (Dec 21: an email with "Slate with name, height and location. Two takes max." showed nothing) */
   const asks = mail => String(mail || '').replace(/\r/g, '').split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"(])/).map(x => x.trim())
-    .filter(x => x.length > 6 && x.length < 220 && /\b(slate|takes?|eye ?line|frame|framing|reader|wardrobe|upload|submit|eco ?cast|casting networks|actors access|we ?audition|label|file name|name the file|mp4|mov|landscape|horizontal|vertical|portrait|chest up|waist up|full body|profile|hands)\b/i.test(x) && !/^(hi|hello|dear|thanks|thank you|best|cheers)\b/i.test(x))
+    .filter(x => x.length > 6 && x.length < 220 && /\b(slate|takes?|eye ?line|frame|framing|reader|wardrobe|styling|upload\w*|submit\w*|label\w*|file name|name the file|mp4|mov|landscape|horizontal(?:ly)?|vertical(?:ly)?|portrait|chest up|waist up|full body|profile|hands|separately|memorized|memorize|off[- ]book|well[- ]lit|lighting)\b/i.test(x) && !/^(hi|hello|dear|thanks|thank you|best|cheers)\b/i.test(x) && !/\b(?:do not|don.t)\s+mark\b|unavailab|conflicts?\b|visa|salary|rate of pay|deadline|\bdue\b|\bby\s+(?:mon|tue|wed|thu|fri|sat|sun)\w*\b/i.test(x))
     .slice(0, 4);
   function readEmail(t) {
     t = String(t || '').trim(); if (!t) return;
     /* the email is read from the email part only: sides pasted under it aren't the show's name or the role (Dec 21) */
-    const sidesAt = speeches(t) >= 2 ? t.indexOf(sidesPart(t)) : -1, mail = sidesAt > 0 ? t.slice(0, sidesAt) : t;
+    const sidesAt = sidesIn(t) ? t.indexOf(sidesPart(t)) : -1, mail = sidesAt > 0 ? t.slice(0, sidesAt) : t;
     let r = null; try { r = window.HubReq ? HubReq.read(mail.replace(/\bnoon\b/gi, '12pm').replace(/\bmidnight\b/gi, '11:59pm')) : null; } catch (e) { r = null; }
     /* a plain email: the few lines most of them carry */
     const pick = re => { const m = mail.match(re); return m ? m[1].trim().replace(/\s*\((?:feature|film|series|pilot|short|tv|commercial|episodic|play|movie)[^)]*\)\s*$/i, '').replace(/[.,;:]+$/, '').trim() : ''; };
     const role0 = pick(/\brole\s+of\s+([A-Z][A-Z0-9 .'\-]*[A-Z0-9])(?=\s+(?:in|for|on)\b|[ \t]*[,(\n]|\s*$)/) || (r && r.role) || pick(/\brole\s*:\s*([^\n.,]+)/i) || pick(/\b(?:for|as)\s+the\s+role\s+of\s+([^\n.,]+)/i) || pick(/\brole\s+of\s+([^\n.,]+)/i) || pick(/\b(?:reading|tape|tapes|audition)\s+for\s+([A-Z][A-Z' .\-]{1,30}[A-Z])\b(?![a-z])/);
     /* a scene heading is never the show's name */
     const rs = r && (r.show || r.title), show0 = pick(/\b(?:project|show|title)\s*:\s*([^\n.]+)/i) || pick(/\brole\s+of\s+.+?\s+in\s+([A-Z][A-Z0-9 '&:\-]*[A-Z0-9])/) || (rs && !/^(?:INT|EXT|I\/E|INT\.?\/EXT)[.\s]/i.test(rs) && !/[a-z]{3,}.*\.\s/.test(rs) ? rs : '') || pick(/self[- ]?tape(?:\s+request)?\s+for\s+([^\n.,]+?)(?:\.|,|\n|\s+role\b|\s+\()/i) || pick(/\b(?:audition|tape|callback)\s+for\s+([A-Z][A-Z0-9' &:\-]{2,40}[A-Z0-9])\b(?![a-z])/);
-    const office0 = (r && r.castingDirectors && r.castingDirectors.length ? r.castingDirectors.join(', ') : '') || pick(/\bcasting(?:\s+director)?\s*:\s*([^\n.]+)/i) || pick(/\b((?:[A-Z][A-Za-z.'\-]+[ \t]+){0,3}[A-Z][A-Za-z.'\-]+)[ \t]+Casting\b/);
+    const office0 = pick(/\bcasting\s+director(?:s)?\s*:?\s*([^\n,]*?\bCasting)\b/i) || (r && r.castingDirectors && r.castingDirectors.length ? r.castingDirectors.join(', ') : '') || pick(/\bcasting(?:\s+director)?\s*:\s*([^\n.]+)/i) || pick(/\b((?:[A-Z][A-Za-z.'\-]+[ \t]+){0,3}[A-Z][A-Za-z.'\-]+)[ \t]+Casting\b/);
     const st = ST(); st.job = st.job || {};
-    st.job.request = { raw: t, at: Date.now(), role: role0, show: show0, office: office0 ? office0.replace(/\s+casting$/i, '') + ' Casting' : '', directions: (r && r.directions && r.directions.length ? r.directions : asks(mail)), due: (r && r.due) || null };
+    st.job.request = { raw: t, at: Date.now(), role: role0, show: show0, office: office0 ? (/,/.test(office0) ? office0 : office0.replace(/\s+casting$/i, '') + ' Casting') : '', directions: (() => { const a = asks(mail); return a.length ? a : ((r && r.directions) || []); })(), due: (r && r.due) || null };
     if (r && r.due && r.due.y != null) { const iso = r.due.y + '-' + String(r.due.mo + 1).padStart(2, '0') + '-' + String(r.due.d).padStart(2, '0'); try { setDue(iso); } catch (e) { st.job.due = iso; } }
     if (role0) { try { const ar = $('actorRole'); if (ar && !ar.value) { ar.value = role0; localStorage.setItem('actor_os_role', role0); } } catch (e) { } }
     if (show0) { try { if (typeof setJobName === 'function') { const j = typeof jobName === 'function' ? jobName() : ''; if (!j || /^Untitled Performance$/i.test(j)) setJobName(show0); } } catch (e) { } }
     try { if (typeof offRead === 'function') offRead(mail); } catch (e) { }
-    if (speeches(t) >= 2) { try { loadSides(sidesPart(t), 'Sides from the email');
+    if (sidesIn(t)) { try { loadSides(sidesPart(t), 'Sides from the email');
       /* the role they named is a speaker here: that's you */
       const sp = (SD().speakers || []).map(x => x && x.name != null ? x.name : x), R0 = role0.toUpperCase(), hit = sp.find(x => String(x).toUpperCase() === R0) || sp.find(x => R0 && String(x).toUpperCase().indexOf(R0.split(/\s+/)[0]) === 0);
       if (hit && !SD().me && typeof pickMe === 'function') pickMe(hit); } catch (e) { } }

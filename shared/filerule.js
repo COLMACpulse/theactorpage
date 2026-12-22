@@ -28,6 +28,13 @@
     const T = String(text || '').replace(/\r/g, '');
     const lines = T.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/).map(s => s.trim()).filter(Boolean);
     let best = null;
+    /* a name for each clip, listed: label them "SCENE 1," "SCENE 2," "SLATE" (Dec 21, a real Eco Cast page) */
+    let labels = null;
+    for (const s of lines) {
+      if (!/\b(?:label|name|title)\w*\b/i.test(s)) continue;
+      const q = [...s.matchAll(/["“”']([^"“”']{2,30})["“”']/g)].map(m => m[1].replace(/[,.;:]+$/, '').trim()).filter(Boolean);
+      if (q.length >= 2 && q.every(x => /^(?:scene|sc|take|tk|slate)\b\s*#?\s*\d*$/i.test(x))) { labels = { labels: q, quote: s.length > 220 ? s.slice(0, 219) + '…' : s }; break; }
+    }
     for (const s of lines) {
       const m = s.match(ASK); if (!m) continue;
       let rest = s.slice(m.index + m[0].length).replace(/\.(?:mp4|mov|m4v)\b/ig, '').trim();
@@ -45,6 +52,7 @@
     let ext = null, extQuote = '';
     for (const s of lines) { const m = s.match(/\b(?:\.?(mp4|mov|m4v)\b(?:\s+(?:file|format|only))|(?:format|file\s*type|save|export|submit|upload)\s+(?:it\s+|as\s+|in\s+|must\s+be\s+|should\s+be\s+)*(?:an?\s+)?\.?(mp4|mov|m4v|quicktime)\b|\b(?:only|must\s+be)\s+\.?(mp4|mov|quicktime)\b)/i);
       if (m) { const x = (m[1] || m[2] || m[3] || '').toLowerCase(); ext = x === 'quicktime' ? 'mov' : x === 'm4v' ? 'mp4' : x; extQuote = s; break; } }
+    if (labels) best = Object.assign({ tokens: [], sep: ' ' }, labels);
     if (!best && !ext) return null;
     return Object.assign({ tokens: [], sep: '_', quote: '' }, best || {}, { ext, extQuote });
   };
@@ -52,6 +60,15 @@
   const title = x => String(x || '').toLowerCase().replace(/(^|[\s'-])[a-z]/g, c => c.toUpperCase());
   R.name = function (rule, v) {
     v = v || {}; const sep = rule.sep || '_', missing = [], out = [];
+    /* their own label for each clip, exactly as they wrote it */
+    if (rule.labels && rule.labels.length) {
+      const L = rule.labels, num = x => +((String(x).match(/\d+/) || [])[0] || 0);
+      let lab = v.slate ? L.find(x => /slate/i.test(x)) : (L.find(x => /^(?:scene|sc)\b/i.test(x) && num(x) === (v.sceneNo || 1)) || L.find(x => /^(?:take|tk)\b/i.test(x) && num(x) === (v.take || 1)));
+      if (!lab) { lab = v.slate ? 'SLATE' : (L.some(x => /^(?:scene|sc)\b/i.test(x)) ? 'SCENE ' + (v.sceneNo || 1) : 'TAKE ' + (v.take || 1)); missing.push('a label of theirs for this clip'); }
+      /* two takes of one scene can't share a name */
+      if (!v.slate && v.dupe) lab += ' TAKE ' + (v.take || 1);
+      return { name: lab.replace(/[\/\\:*?"<>|]/g, '') + '.' + (v.ext || rule.ext || 'mp4'), missing };
+    }
     const full = String(v.name || [v.first, v.last].filter(Boolean).join(' ')).trim().replace(/\s+/g, ' ');
     const parts = full.split(' '), first = v.first || parts[0] || '', last = v.last || (parts.length > 1 ? parts.slice(1).join(' ') : '');
     const d = v.date ? new Date(v.date) : new Date();

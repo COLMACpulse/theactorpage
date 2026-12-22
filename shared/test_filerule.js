@@ -25,4 +25,8 @@ want('take 2 of the same pattern says Take2', F.name(r, Object.assign({}, me, { 
 want('the slate gets its own name in their pattern', F.name(r, Object.assign({}, me, { slate: true })).name === 'Actor_Sam_AnnaVoss_Slate.mp4', F.name(r, Object.assign({}, me, { slate: true })));
 want('no name on file: says so', F.name(r, { role: 'Anna Voss' }).missing.join() === 'your name');
 want('it keeps their words', /LASTNAME_FIRSTNAME_ROLE/.test(r.quote));
+const L = F.read('NOTES: Please submit each clip separately and label them as follows, “SCENE 1,” “SCENE 2,” “SLATE”');
+want('a label for each clip: SCENE 1, SCENE 2, SLATE, as written', L && L.labels && L.labels.join('|') === 'SCENE 1|SCENE 2|SLATE', L);
+want('scene 2 is SCENE 2.mp4, the slate is SLATE.mp4, scene 1 is SCENE 1.mp4', F.name(L, { sceneNo: 2, take: 3 }).name === 'SCENE 2.mp4' && F.name(L, { slate: true }).name === 'SLATE.mp4' && F.name(L, { sceneNo: 1 }).name === 'SCENE 1.mp4', [F.name(L, { sceneNo: 2 }), F.name(L, { slate: true })]);
+want('a third scene they didn\'t name: SCENE 3, and it says so', F.name(L, { sceneNo: 3 }).name === 'SCENE 3.mp4' && F.name(L, { sceneNo: 3 }).missing.length === 1);
 console.log(ok ? 'ALL PASS' : 'SOME FAILED'); process.exit(ok ? 0 : 1);
