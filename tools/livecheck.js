@@ -27,6 +27,9 @@ const pages = fs.readFileSync(process.argv[2], 'utf8').trim().split('\n').filter
   if (!('free' in api)) err('api: no answer ' + JSON.stringify(api)); else console.log('::notice::the API answers');
   const www = await fetch(BASE.replace('://', '://www.'), { redirect: 'manual' }).catch(() => null);
   if (!www || www.status !== 301 || !String(www.headers.get('location')).startsWith(BASE)) err('www does not go to ' + BASE + ' (' + (www && www.status) + ')'); else console.log('::notice::www goes to ' + BASE);
+  /* nobody is tracked: no analytics script added to the site */
+  const fp = await fetch(BASE).then(r => r.text()).catch(() => '');
+  if (/cloudflareinsights|beacon\.min\.js/.test(fp)) err('the site has an analytics script added to it'); else console.log('::notice::no analytics script on the site');
   /* an actor's live page */
   if (PAGE) {
     const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); const p = await c.newPage(); const E = [];

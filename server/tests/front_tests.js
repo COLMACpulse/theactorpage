@@ -20,6 +20,7 @@ const { Miniflare } = require('miniflare'); const path = require('path'), http =
   let r = await F('https://theactorpage.test/'); let t = await r.text();
   want('theactorpage.com: the site', r.status === 200 && /THEACTORPAGE/.test(t) && /text\/html/.test(r.headers.get('content-type')), [r.status, t]);
   want('nothing of GitHub\'s own passed on (no cookie, no request id)', !r.headers.get('set-cookie') && !r.headers.get('x-github-request-id') && r.headers.get('x-content-type-options') === 'nosniff');
+  want('no-transform: Cloudflare adds no analytics script to the site', /no-transform/.test(r.headers.get('cache-control') || ''), r.headers.get('cache-control'));
   r = await F('https://theactorpage.test/sw.js'); want('its files too (the offline copy\'s list)', r.status === 200 && /CACHE='tap1'/.test(await r.text()));
   r = await F('https://theactorpage.test/signin'); want('a folder without its slash: sent to the short address, not the long one', r.status === 301 && r.headers.get('location') === 'https://theactorpage.test/signin/', [r.status, r.headers.get('location')]);
   r = await F('https://theactorpage.test/signin/'); want('and it opens', r.status === 200 && /Sign in/.test(await r.text()));

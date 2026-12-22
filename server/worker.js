@@ -326,7 +326,8 @@ async function serve(req, env, name, path) {
   const o = await env.SITES.get(key, range ? { range } : undefined); if (!o) return new Response('Not found', { status: 404 });
   const h = new Headers(); h.set('content-type', mm.files[path].type || typeOf(path)); h.set('accept-ranges', 'bytes'); h.set('x-content-type-options', 'nosniff');
   h.set('content-security-policy', CSP); h.set('referrer-policy', 'strict-origin-when-cross-origin'); h.set('etag', o.httpEtag || ('"' + mm.live + '"'));
-  h.set('cache-control', /html/.test(h.get('content-type')) ? 'no-cache' : 'public, max-age=3600');
+  /* no-transform: Cloudflare adds nothing to an actor's page (no analytics script; Dec 21: its beacon was being injected) */
+  h.set('cache-control', /html/.test(h.get('content-type')) ? 'no-cache, no-transform' : 'public, max-age=3600, no-transform');
   if (range) { h.set('content-range', 'bytes ' + range.offset + '-' + (range.offset + range.length - 1) + '/' + size); h.set('content-length', String(range.length)); } else h.set('content-length', String(size));
   return new Response(req.method === 'HEAD' ? null : o.body, { status, headers: h });
 }
@@ -343,6 +344,8 @@ async function front(req, env, url, zone) {
   const h = new Headers(r.headers); ['set-cookie', 'x-github-request-id', 'x-fastly-request-id', 'x-served-by', 'x-cache', 'x-cache-hits', 'x-timer', 'via'].forEach(k => h.delete(k));
   const loc = h.get('location'); if (loc && loc.startsWith(site)) h.set('location', 'https://' + zone + loc.slice(site.length));
   h.set('x-content-type-options', 'nosniff'); h.set('referrer-policy', 'strict-origin-when-cross-origin');
+  /* no-transform: Cloudflare adds no analytics script to the site; nobody is tracked (Dec 21) */
+  h.set('cache-control', (h.get('cache-control') || 'public, max-age=600').replace(/,?\s*no-transform/i, '') + ', no-transform');
   return new Response(req.method === 'HEAD' ? null : r.body, { status: r.status, headers: h });
 }
 
