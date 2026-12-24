@@ -140,7 +140,7 @@
       + '<div class="qr"><div class="code" aria-label="A code for your phone\'s camera: it opens Actor OS">' + qr(aosUrl()) + '</div><small>Point your phone\'s camera here, then Share › Add to Home Screen.</small></div></div></div>'
       + '<div class="yours" id="keepCard">' + keepBox() + '</div>'
       + '</aside></div>'
-      + '<p class="foot"><a href="how.html">How it works</a><a href="how.html#act">Every tool</a><a href="how.html#cost">What it costs</a><a href="privacy/">Privacy</a></p>';
+      + '<p class="foot"><a href="how.html">How it works</a><a href="how.html#act">Every tool</a><a href="how.html#cost">What it costs</a><a href="privacy/">Privacy</a><a href="mailto:hello@theactorpage.com">Something broken? hello@theactorpage.com</a></p>';
   }
 
   function first() {
@@ -171,7 +171,7 @@
       + '<a class="plink" href="picture/">' + I('viz', 'dim') + '<span><b>Picture It</b><span>What you want, where you can see it.</span></span></a>'
       + '<div class="pst">' + I('hub', 'dim') + '<div><span class="k">THE STUDIO</span>Your page, headshots, reels and writing are built for a computer. Open theactorpage.com there.'
       + '<button type="button" id="pStudio">Open the studio here anyway ›</button></div></div>'
-      + '<p class="foot"><a href="how.html">How it works</a><a href="how.html#cost">What it costs</a><a href="privacy/">Privacy</a></p></div>';
+      + '<p class="foot"><a href="how.html">How it works</a><a href="how.html#cost">What it costs</a><a href="privacy/">Privacy</a><a href="mailto:hello@theactorpage.com">Something broken? hello@theactorpage.com</a></p></div>';
   }
 
   /* your résumé: read the way the old front page read it (shared/intake.js), kept, and your profile filled from it */
