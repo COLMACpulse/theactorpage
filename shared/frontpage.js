@@ -89,6 +89,8 @@
   function keepBox() {
     const K = window.StudioSync, st = K ? K.state() : { acct: false };
     if (!st.acct) return I('dev') + '<div><span class="k">YOURS</span>Everything stays on this computer. Back it up, or move it to your phone, from <a href="device/">On This Device</a>.</div>';
+    if (!st.on && st.pro) return I('dev') + '<div><span class="k">SIGN IN ON ANY COMPUTER · PRO</span>Keeping your studio online, so every computer and phone can sign in and have it all, is in Pro. Your work is still here on this computer. <a href="hub/?tab=package#online">Go Pro</a>'
+      + '<button type="button" class="keepgo" id="keepOn">I’M PRO, KEEP IT ONLINE</button></div>';
     if (!st.on) return I('dev') + '<div><span class="k">SIGN IN ON ANY COMPUTER</span>Keep your studio online and any computer can sign in and have it all: your page, headshots, clips, notes. Private: only you. It uses your free space.'
       + '<button type="button" class="keepgo" id="keepOn">KEEP MY STUDIO ONLINE</button></div>';
     const line = st.busy ? 'Keeping it online… ' + st.pct + '%' : st.err ? 'Couldn’t keep it online just now: ' + esc(st.err) : st.at ? 'Kept online ' + ago(st.at) + '.' : 'Turned on.';

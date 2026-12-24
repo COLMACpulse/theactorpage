@@ -20,7 +20,7 @@
   const listeners = []; S.onChange = f => listeners.push(f); const told = () => listeners.forEach(f => { try { f(S.state()); } catch (e) { } });
 
   S.on = () => !!me().on && !!acct();
-  S.state = () => ({ on: S.on(), at: me().at || '', bytes: me().bytes || 0, busy: LIVE.busy, pct: LIVE.pct, err: LIVE.err, acct: !!acct() });
+  S.state = () => ({ on: S.on(), pro: !!me().pro, at: me().at || '', bytes: me().bytes || 0, busy: LIVE.busy, pct: LIVE.pct, err: LIVE.err, acct: !!acct() });
   S.turnOn = () => { setMe({ on: new Date().toISOString() }); told(); return S.backup(); };
   S.turnOff = () => { setMe({ on: '' }); told(); };
 
@@ -79,9 +79,9 @@
       for (const i of need) { await put(m.media[i].sha, media[i], info.part, n => { sent += n; LIVE.pct = 10 + Math.round(85 * sent / total); told(); }); }
       await jcall('/manifest', { method: 'PUT', headers: { 'content-type': 'application/json' }, body });
       const pr = await jcall('/prune', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ keep: [...new Set(m.media.map(x => x.sha))] }) });
-      setMe({ last: bodySha, at: new Date().toISOString(), bytes: pr.bytes || 0, items: Object.keys(m.ls).length + m.idb.reduce((n, d) => n + d.stores.reduce((a, st) => a + st.records.length, 0), 0) });
+      setMe({ pro: '', last: bodySha, at: new Date().toISOString(), bytes: pr.bytes || 0, items: Object.keys(m.ls).length + m.idb.reduce((n, d) => n + d.stores.reduce((a, st) => a + st.records.length, 0), 0) });
       LIVE.pct = 100; return { sent: need.length };
-    } catch (e) { LIVE.err = e.message || String(e); throw e; }
+    } catch (e) { LIVE.err = e.message || String(e); if (e.status === 402) { setMe({ on: '', pro: new Date().toISOString() }); LIVE.err = 'Keeping your studio online is in Pro. Your work is still on this computer.'; } throw e; }
     finally { LIVE.busy = false; told(); }
   };
   /* quietly, when a page opens or is left: at most every few minutes */
@@ -98,6 +98,8 @@
     onP('sign', 0);
     const a = await C1.recover(name, code);   /* hub_online_v1 now holds this computer's key */
     const r = await call('/manifest', {}); if (r.status === 404) { onP('done', 100); return { nothing: true, acct: a }; }
+    /* FREE (Dec 23): your page moves to this computer; your studio comes along with Pro */
+    if (r.status === 402) { setMe({ on: '' }); onP('done', 100); return { nothing: true, free: true, acct: a }; }
     if (!r.ok) { let b = null; try { b = await r.json(); } catch (e) { } throw new Error((b && b.why) || 'Couldn’t get your studio.'); }
     const m = await r.json(), d = D(), blobs = {};
     const bk = { m, size: i => (m.media[i] || {}).size || 0, media: i => blobs[i] };

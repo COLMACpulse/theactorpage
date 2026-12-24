@@ -35,7 +35,7 @@ for(const [nm,vp,cs] of [['desk',{width:1280,height:860},'light'],['phone',{widt
  await p.evaluate(()=>{ const d=new Date(); d.setDate(d.getDate()+4); window.__due=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}); });
  const due=await p.evaluate(()=>window.__due);
  await p.click('#fPaste'); await p.fill('#fPasteText','You have a self-tape for SALT ROAD. Role: DANA PELL. Casting: Tara Vance.\nTape due '+due+' at 10am PST.\n\nLEO\nYou are still here.\n\nDANA PELL\nSomebody has to be.\n'); await p.click('#fRead'); await p.waitForTimeout(900);
- want(nm+': Actor OS: your days to the deadline, folded', /Your days\s*\d+ days? to the deadline/.test(await p.innerText('#aosHome'))&&!(await p.$('.fdays')));
+ want(nm+': Actor OS: your days to the deadline, folded', /Your days\s*\d+ days? (to the deadline|of work, planned before it\u2019s due|of work, planned before it's due)/.test(await p.innerText('#aosHome'))&&!(await p.$('.fdays')));
  await p.click('#fDays'); await p.waitForTimeout(200);
  const dm=await p.innerText('.fdays');
  want(nm+': tap: the days, by The Plan\'s rules, today first, ending on the send', /^Today/.test(dm.trim())&&/SEND IT/.test(dm), dm);

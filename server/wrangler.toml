@@ -28,3 +28,13 @@ PART_MB = "25"
 HOME_URL = "https://theactorpage.com/"
 # theactorpage.com shows the site from here (GitHub Pages); the long address keeps working
 SITE_ORIGIN = "https://colmacpulse.github.io/theactorpage"
+# FREE AND PRO (Dec 23). "0": off, everyone keeps today's amounts and features. "1": on.
+PRO_ON = "0"
+FREE_MB = "1024"
+PRO_MB = "51200"
+# Pro for free: name, or name:YYYY-MM-DD, comma between
+COMP = "brendanmccarthy"
+# Lemon Squeezy checkout links (from the product's Share button), one per price
+LS_MONTH = ""
+LS_YEAR = ""
+DOMAIN_TARGET = "pages.theactorpage.com"

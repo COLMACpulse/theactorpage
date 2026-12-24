@@ -42,7 +42,7 @@ want('privacy page loads, asks nobody else for anything', resp.ok()&&!out2.lengt
 want('it names the speech places, Google and Apple, and LISTENING staying on the device', /Ten places/.test(txt)&&/Google/.test(txt)&&/Apple/.test(txt)&&/LISTENING/.test(txt));
 want('no em dashes', !/—/.test(await r.content()));
 const links=await r.$$eval('main a',x=>x.map(a=>a.getAttribute('href')).filter(h=>!/^https?:/.test(h)));
-const bad=[]; for(const h of links){ const u=new URL(h,'http://localhost:8811/privacy/').href; const s=await (await r.request.get(u)).status(); if(s!==200) bad.push(h+' '+s); }
+const bad=[]; for(const h of links){ if(/^mailto:/.test(h)) continue; const u=new URL(h,'http://localhost:8811/privacy/').href; const s=await (await r.request.get(u)).status(); if(s!==200) bad.push(h+' '+s); }
 want('every link on it resolves ('+links.length+')', !bad.length, bad);
 await c3.close();
 want('no page errors', !errs.length, errs);

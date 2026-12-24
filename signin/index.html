@@ -96,7 +96,8 @@ $('form').onsubmit=async e=>{
     const r=await StudioSync.restore(name,code,{ask,onP:(step,pct)=>{ $('bar').style.width=pct+'%'; if(STEP[step]!=null&&STEP[step]) why(STEP[step]+(pct&&step!=='sign'?' '+pct+'%':'')); }});
     $('busy').hidden=true;
     const f=$('form'); f.innerHTML='<h1>You’re in</h1>'
-     +(r.nothing?'<p class="say">Signed in as <b>'+name+'.theactorpage.com</b>. Your studio isn\u2019t kept online yet. On the computer you set up on, turn on <b>Keep my studio online</b> in your studio, then sign in here again.</p>'
+     +(r.free?'<p class="say">Signed in as <b>'+name+'.theactorpage.com</b>. On Free, your page is updated from one computer or phone at a time, so the other one is signed out. To bring your whole studio here and stay signed in everywhere, go Pro in your studio under Put it online.</p>'
+      :r.nothing?'<p class="say">Signed in as <b>'+name+'.theactorpage.com</b>. Your studio isn\u2019t kept online yet. On the computer you set up on, turn on <b>Keep my studio online</b> in your studio, then sign in here again.</p>'
        :'<p class="say">Your studio is on this computer now, signed in as <b>'+name+'.theactorpage.com</b>.'+(r.differ&&!r.replaced?' Where this computer had its own version, it kept it.':'')+' Changes you make here are kept online too.</p>')
      +'<div class="done"><a class="go" id="toStudio" href="../">OPEN MY STUDIO</a></div>';
   }catch(err){

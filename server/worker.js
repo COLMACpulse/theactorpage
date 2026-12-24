@@ -18,7 +18,8 @@
      POST   /api/sites/<name>/commit {ver, files}  goes live, old files go     (key)
      DELETE /api/sites/<name>                      takes it down (name kept)    (key)
      POST   /api/recover      {name, backup}       -> {key} a key for this computer; the others keep working (Oct 31)
-   Pages: <name>.<zone>/<path>, or /s/<name>/<path> on any host (for testing).
+   Pages: <name>.<zone>/<path>, or /s/<name>/<path> on any host (for testing), or the actor's own domain (Pro).
+   Plans (Dec 23): GET /api/plan/<name> (key), POST /api/pay/ls (Lemon Squeezy, signed). See FREE AND PRO below.
    The site itself: <zone>/<path>, from SITE_ORIGIN (GitHub Pages); www.<zone> goes there.
 
    FOOTAGE ONLINE (Oct 28): an actor's own clips, the originals, private. Same key as the page. Only they can list them or
@@ -81,6 +82,38 @@ async function signKey(env) { let o = await env.SITES.get('lib/_sign'); let k = 
 async function sign(env, msg) { return b64u(new Uint8Array(await crypto.subtle.sign('HMAC', await signKey(env), enc.encode(msg)))); }
 const libItem = (id, it) => ({ id, name: it.name, size: it.size, type: it.type, secs: it.secs || 0, at: it.at, done: !!it.done, have: it.done ? undefined : (it.parts || []).length });
 
+/* FREE AND PRO (Dec 23). Off until PRO_ON = "1": then everyone keeps today's amounts and every feature.
+   On: FREE is 1 GB for your page and your clips, one computer or phone at a time, and a "Made with THEACTORPAGE" line on
+   your page. PRO ($8 a month or $72 a year, paid through Lemon Squeezy) is 50 GB, sign in on every computer and phone with
+   your studio kept online, send links, your own domain, and no line. Nothing is ever deleted when Pro ends: new uploads
+   wait for room, and the page stays up.
+     meta.plan   {sub, status, ends, renews, portal, variant, at}   from Lemon Squeezy (POST /api/pay/ls, signed)
+     COMP        "name" or "name:2027-12-31", comma between: Pro for free (Col's own page, his test actors' free year) */
+const PRO_LIVE = new Set(['active', 'on_trial', 'past_due']);
+export function tierOf(env, mm, now) {
+  if (String(env.PRO_ON || '') !== '1') return { on: false, pro: true, tier: 'open', until: '' };
+  now = now || Date.now(); const n = mm && mm.name;
+  for (const c of String(env.COMP || '').split(',').map(x => x.trim()).filter(Boolean)) {
+    const [cn, until] = c.split(':'); if (cn === n && (!until || Date.parse(until + 'T23:59:59Z') >= now)) return { on: true, pro: true, tier: 'pro', until: until || '', comp: true };
+  }
+  const P = (mm && mm.plan) || null;
+  if (P && (PRO_LIVE.has(P.status) || (P.status === 'cancelled' && P.ends && Date.parse(P.ends) > now))) return { on: true, pro: true, tier: 'pro', until: P.status === 'cancelled' ? P.ends : '', renews: P.renews || '' };
+  return { on: true, pro: false, tier: 'free', until: '' };
+}
+const capOf = (env, t) => !t.on ? null : (t.pro ? (+env.PRO_MB || 51200) : (+env.FREE_MB || 1024)) * MB;
+/* everything a name keeps here: page, clips, studio */
+async function usedBy(env, n, mm) {
+  const X = await libIdx(env, n), SO = await env.SITES.get('studio/' + n + '/index.json'), S = SO ? await SO.json() : {};
+  const pending = Object.values(X.items || {}).filter(it => !it.done).reduce((t, it) => t + it.size, 0);
+  return { page: (mm && mm.bytes) || 0, lib: (X.bytes || 0) + pending, studio: (S.bytes || 0) + (S.msize || 0) };
+}
+const gb = b => Math.round(b / MB / 1024 * 10) / 10;
+const proOnly = (what, H) => j({ ok: false, pro: true, why: what + ' is in Pro.' }, 402, H);
+async function hmacHex(secretText, body) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(secretText), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, body))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
 async function meta(env, name) { const o = await env.SITES.get('sites/' + name + '/meta.json'); return o ? o.json() : null; }
 const putMeta = (env, m) => env.SITES.put('sites/' + m.name + '/meta.json', JSON.stringify(m), { httpMetadata: { contentType: 'application/json' } });
 async function wipe(env, prefix, keep) {
@@ -119,9 +152,36 @@ async function api(req, env, url, H) {
     const b = await req.json().catch(() => ({})), n = String(b.name || '').toLowerCase(), mm = await meta(env, n);
     if (!mm || !same(await hash(String(b.backup || '').trim()), mm.backup)) return no('That backup code doesn\'t match this page.', 403, H);
     /* SIGN IN on another computer (Oct 31): a key for this one too; the others keep working (up to 10, oldest drops) */
-    const key = secret(32), kh = await hash(key); mm.keys = [].concat(mm.keys || [], mm.key ? [mm.key] : []).filter((x, i, A) => x && A.indexOf(x) === i).slice(-9); mm.key = kh;
+    const key = secret(32), kh = await hash(key), t = tierOf(env, mm);
+    /* FREE: one computer or phone at a time, so signing in here signs the other one out. PRO: up to 10 at once */
+    if (t.pro) mm.keys = [].concat(mm.keys || [], mm.key ? [mm.key] : []).filter((x, i, A) => x && A.indexOf(x) === i).slice(-9); else mm.keys = [];
+    mm.key = kh;
     mm.updated = new Date().toISOString(); await putMeta(env, mm);
-    return j({ ok: true, name: n, key, url: siteUrl(env, n, url) }, 200, H);
+    return j({ ok: true, name: n, key, url: siteUrl(env, n, url), one: !t.pro }, 200, H);
+  }
+  /* LEMON SQUEEZY tells us about a Pro plan: signed with LS_SECRET (X-Signature, hex HMAC-SHA256 of the body).
+     The checkout carries the page's name (checkout[custom][page]). */
+  if (M === 'POST' && p === '/pay/ls') {
+    const body = await req.arrayBuffer(), sig = (req.headers.get('x-signature') || '').toLowerCase();
+    if (!env.LS_SECRET || !sig || !same(await hmacHex(env.LS_SECRET, body), sig)) return no('bad signature', 401);
+    let e; try { e = JSON.parse(new TextDecoder().decode(body)); } catch (x) { return no('bad body', 400); }
+    const ev = String((e.meta || {}).event_name || ''), d = e.data || {}, A = d.attributes || {};
+    if (!/^subscription_/.test(ev) || d.type !== 'subscriptions') return j({ ok: true, skip: ev });
+    let n = String(((e.meta || {}).custom_data || {}).page || '').toLowerCase();
+    if (!n) { const o = await env.SITES.get('pay/sub/' + d.id); n = o ? await o.text() : ''; }
+    const mm = n && !nameWhy(n) ? await meta(env, n) : null; if (!mm) return j({ ok: true, skip: 'no page' });
+    const was = mm.plan || {}; if (was.at && A.updated_at && Date.parse(A.updated_at) < Date.parse(was.at)) return j({ ok: true, skip: 'older' });
+    mm.plan = { sub: String(d.id), status: String(A.status || ''), ends: A.ends_at || '', renews: A.renews_at || '', portal: ((A.urls || {}).customer_portal) || '', variant: String(A.variant_id || ''), at: A.updated_at || new Date().toISOString() };
+    await putMeta(env, mm); await env.SITES.put('pay/sub/' + d.id, n);
+    return j({ ok: true, name: n, tier: tierOf(env, mm).tier });
+  }
+  /* WHAT PLAN, HOW MUCH ROOM: for the studio's panel */
+  if (M === 'GET' && (m = p.match(/^\/plan\/([a-z0-9-]+)$/))) {
+    const n = m[1], a = await authed(req, env, n); if (a.err) { Object.entries(H).forEach(([k, v]) => a.err.headers.set(k, v)); return a.err; }
+    const t = tierOf(env, a.m), u = await usedBy(env, n, a.m), cap = capOf(env, t), used = u.page + u.lib + u.studio;
+    const buy = k => env[k] ? env[k] + (env[k].includes('?') ? '&' : '?') + 'checkout[custom][page]=' + encodeURIComponent(n) : '';
+    return j({ ok: true, on: t.on, tier: t.tier, pro: t.pro, comp: !!t.comp, until: t.until, renews: t.renews || '', used, cap, room: cap == null ? null : Math.max(0, cap - used), parts: u,
+      month: t.pro ? '' : buy('LS_MONTH'), year: t.pro ? '' : buy('LS_YEAR'), portal: (a.m.plan || {}).portal || '', domain: (a.m.domain || {}).host || '' }, 200, H);
   }
   /* YOUR STUDIO, KEPT ONLINE (Oct 31: SIGN IN brings everything back). Everything your tools keep on this computer, so
      another computer can sign in and have it. A small list of it all (the manifest) plus each photo, take or file once,
@@ -137,10 +197,11 @@ async function api(req, env, url, H) {
        POST /api/studio/<name>/prune {keep:[sha]}      files the list no longer names go             (key) */
   if ((m = p.match(/^\/studio\/([a-z0-9-]+)(\/.*)?$/))) {
     const n = m[1], rest = m[2] || '', a = await authed(req, env, n); if (a.err) { Object.entries(H).forEach(([k, v]) => a.err.headers.set(k, v)); return a.err; }
-    const L = lim(env), SX = 'studio/' + n + '/index.json', S = await (async () => { const o = await env.SITES.get(SX); return o ? o.json() : { have: {}, bytes: 0, up: {} }; })();
+    const T = tierOf(env, a.m); if (!T.pro) return proOnly('Keeping your studio online, to sign in on every computer and phone,', H);
+    const L = Object.assign(lim(env), T.on ? { lib: capOf(env, T) - (a.m.bytes || 0) } : {}), SX = 'studio/' + n + '/index.json', S = await (async () => { const o = await env.SITES.get(SX); return o ? o.json() : { have: {}, bytes: 0, up: {} }; })();
     const save = () => env.SITES.put(SX, JSON.stringify(S), { httpMetadata: { contentType: 'application/json' } }), mk = sha => 'studio/' + n + '/m/' + sha;
     const room = async more => { const X = await libIdx(env, n); return (X.bytes || 0) + (S.bytes || 0) + (S.msize || 0) + more <= L.lib; };
-    const over = () => no('Your studio would go over your ' + Math.round(L.lib / MB / 1024 * 10) / 10 + ' GB. Remove some clips from Footage first.', 413, H);
+    const over = () => no('Your studio would go over your ' + gb(L.lib + (T.on ? (a.m.bytes || 0) : 0)) + ' GB. Remove some clips from Footage first.', 413, H);
     if (M === 'GET' && rest === '') return j({ ok: true, have: Object.keys(S.have || {}), bytes: S.bytes || 0, at: S.at || '', cap: L.lib, part: L.part }, 200, H);
     if (rest === '/manifest') {
       if (M === 'GET') { const o = await env.SITES.get('studio/' + n + '/manifest.json'); if (!o) return no('Nothing kept online yet.', 404, H); return new Response(o.body, { headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, H) }); }
@@ -195,7 +256,7 @@ async function api(req, env, url, H) {
   }
   if ((m = p.match(/^\/lib\/([a-z0-9-]+)(\/.*)?$/))) {
     const n = m[1], rest = m[2] || '', a = await authed(req, env, n); if (a.err) { Object.entries(H).forEach(([k, v]) => a.err.headers.set(k, v)); return a.err; }
-    const L = lim(env), X = await libIdx(env, n), fk = id => 'lib/' + n + '/f/' + id;
+    const T = tierOf(env, a.m), L = Object.assign(lim(env), T.on ? { lib: capOf(env, T) - (a.m.bytes || 0) } : {}), X = await libIdx(env, n), fk = id => 'lib/' + n + '/f/' + id;
     if (M === 'GET' && rest === '') return j({ ok: true, items: Object.entries(X.items).map(([id, it]) => libItem(id, it)), bytes: X.bytes || 0, cap: L.lib, part: L.part }, 200, H);
     if (M === 'POST' && rest === '/start') {
       const b = await req.json().catch(() => ({})), name = String(b.name || '').replace(/[\u0000-\u001f]/g, '').slice(0, 200), size = Math.floor(+b.size || 0), fp = String(b.fp || '').slice(0, 300);
@@ -205,7 +266,7 @@ async function api(req, env, url, H) {
       const was = fp && Object.entries(X.items).find(([, it]) => !it.done && it.fp === fp && it.size === size);
       if (was) return j({ ok: true, id: was[0], part: L.part, have: (was[1].parts || []).length }, 200, H);
       const pending = Object.values(X.items).filter(it => !it.done).reduce((t, it) => t + it.size, 0);
-      const SO = await env.SITES.get('studio/' + n + '/index.json'), SB = SO ? await SO.json() : {}; if ((X.bytes || 0) + (SB.bytes || 0) + (SB.msize || 0) + pending + size > L.lib) return no('That would go over your ' + Math.round(L.lib / MB / 1024 * 10) / 10 + ' GB. Remove something first.', 413, H);
+      const SO = await env.SITES.get('studio/' + n + '/index.json'), SB = SO ? await SO.json() : {}; if ((X.bytes || 0) + (SB.bytes || 0) + (SB.msize || 0) + pending + size > L.lib) return j({ ok: false, full: true, pro: T.on && !T.pro, why: T.on && !T.pro ? 'Your free 1 GB is full. Remove a clip, or go Pro for 50 GB.' : 'That would go over your ' + gb(L.lib + (T.on ? (a.m.bytes || 0) : 0)) + ' GB. Remove something first.' }, 413, H);
       const id = Date.now().toString(36) + secret(6), up = await env.SITES.createMultipartUpload(fk(id), { httpMetadata: { contentType: VID[ext] } });
       X.items[id] = { name, size, type: VID[ext], secs: Math.round((+b.secs || 0) * 10) / 10, fp, at: new Date().toISOString(), done: false, up: up.uploadId, parts: [] };
       await libPut(env, n, X); return j({ ok: true, id, part: L.part, have: 0 }, 200, H);
@@ -232,7 +293,8 @@ async function api(req, env, url, H) {
     }
     if (M === 'GET' && (q = rest.match(/^\/([\w-]+)\/link$/))) {
       const it = X.items[q[1]]; if (!it || !it.done) return no('No clip by that id.', 404, H);
-      const days = Math.max(0, Math.min(7, +url.searchParams.get('days') || 0)), e = Math.floor(Date.now() / 1000) + (days ? days * 86400 : 6 * 3600), sig = await sign(env, n + '/' + q[1] + '/' + e + '/' + (it.gen || 0));
+      const days = Math.max(0, Math.min(7, +url.searchParams.get('days') || 0)); if (days && !T.pro) return proOnly('A link to send', H);
+      const e = Math.floor(Date.now() / 1000) + (days ? days * 86400 : 6 * 3600), sig = await sign(env, n + '/' + q[1] + '/' + e + '/' + (it.gen || 0));
       return j({ ok: true, url: url.origin + '/v/' + n + '/' + q[1] + '?e=' + e + '&s=' + sig, until: e }, 200, H);
     }
     if (M === 'POST' && (q = rest.match(/^\/([\w-]+)\/unshare$/))) {
@@ -248,7 +310,7 @@ async function api(req, env, url, H) {
   }
   if ((m = p.match(/^\/sites\/([a-z0-9-]+)(\/.*)?$/))) {
     const n = m[1], rest = m[2] || '', a = await authed(req, env, n); if (a.err) { a.err.headers && Object.entries(H).forEach(([k, v]) => a.err.headers.set(k, v)); return a.err; }
-    const mm = a.m, L = lim(env);
+    const mm = a.m, L = lim(env), T = tierOf(env, mm);
     if (M === 'POST' && rest === '/begin') { const ver = Date.now().toString(36) + secret(4); return j({ ok: true, ver }, 200, H); }
     if (M === 'PUT' && rest.startsWith('/files/')) {
       const path = decodeURIComponent(rest.slice(7)), ver = url.searchParams.get('v') || '', why = pathWhy(path);
@@ -278,9 +340,37 @@ async function api(req, env, url, H) {
       const got = {}; let bytes = 0;
       for (const f of files) { if (pathWhy(f)) return no('bad path: ' + f, 400, H); const h = await env.SITES.head('sites/' + n + '/v/' + ver + '/' + f); if (!h) return no('Missing: ' + f + '. Publish again.', 409, H); got[f] = { size: h.size, type: typeOf(f) }; bytes += h.size; }
       if (bytes > L.site) { await wipe(env, 'sites/' + n + '/v/' + ver + '/'); return no('This page is ' + Math.ceil(bytes / MB) + ' MB; the limit is ' + (L.site / MB) + ' MB. Put long video on YouTube or Vimeo and link it.', 413, H); }
+      if (T.on) { const u = await usedBy(env, n, mm), cap = capOf(env, T); if (u.lib + u.studio + bytes > cap) { await wipe(env, 'sites/' + n + '/v/' + ver + '/');
+        return j({ ok: false, full: true, pro: !T.pro, why: !T.pro ? 'This page is ' + Math.ceil(bytes / MB) + ' MB and your free 1 GB has ' + Math.max(0, Math.floor((cap - u.lib - u.studio) / MB)) + ' MB left. Remove a clip, or go Pro for 50 GB.' : 'This page would go over your ' + gb(cap) + ' GB.' }, 413, H); } }
       mm.live = ver; mm.files = got; mm.bytes = bytes; mm.updated = new Date().toISOString(); await putMeta(env, mm);
       await wipe(env, 'sites/' + n + '/v/', 'sites/' + n + '/v/' + ver + '/');
       return j({ ok: true, url: siteUrl(env, n, url), bytes, files: files.length, updated: mm.updated }, 200, H);
+    }
+    /* YOUR OWN DOMAIN (Pro, Dec 23): Cloudflare for SaaS custom hostnames. The actor points their domain at us (a CNAME
+       to DOMAIN_TARGET), Cloudflare gets it a certificate, and their page answers there.
+         dom/<host>   the name that owns it        meta.domain {host, id, at}
+         POST   /api/sites/<name>/domain {domain}   -> {host, cname, status}     (key, Pro)
+         GET    /api/sites/<name>/domain            -> {host, live, status, ssl}  (key)
+         DELETE /api/sites/<name>/domain            gone                          (key) */
+    if (rest === '/domain') {
+      const cfOn = env.CF_TOKEN && env.ZONE_ID, target = env.DOMAIN_TARGET || ('pages.' + (env.ZONE || 'theactorpage.com'));
+      const cf = (path, init) => fetch('https://api.cloudflare.com/client/v4/zones/' + env.ZONE_ID + '/custom_hostnames' + path, Object.assign({ headers: { authorization: 'Bearer ' + env.CF_TOKEN, 'content-type': 'application/json' } }, init || {})).then(r => r.json()).catch(() => ({ success: false }));
+      const drop = async () => { const D = mm.domain; if (!D) return; if (cfOn && D.id) await cf('/' + D.id, { method: 'DELETE' }); await env.SITES.delete('dom/' + D.host); mm.domain = null; await putMeta(env, mm); };
+      if (M === 'GET') { const D = mm.domain; if (!D) return j({ ok: true, host: '' }, 200, H); const r = cfOn && D.id ? await cf('/' + D.id) : {}, R = r.result || {}, st = R.status || 'pending', ssl = (R.ssl || {}).status || 'pending';
+        return j({ ok: true, host: D.host, cname: target, status: st, ssl, live: st === 'active' && ssl === 'active' }, 200, H); }
+      if (M === 'DELETE') { await drop(); return j({ ok: true, gone: true }, 200, H); }
+      if (M === 'POST') {
+        if (!T.on || !T.pro) return proOnly('Your own domain', H); if (!cfOn) return no('Own domains aren\'t switched on yet.', 503, H);
+        const b = await req.json().catch(() => ({})), d = String(b.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.$/, '');
+        if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d)) return no('That doesn\'t look like a domain. Something like www.yourname.com.', 400, H);
+        const z = String(env.ZONE || '').toLowerCase(); if (z && (d === z || d.endsWith('.' + z))) return no('That one is ours. Use a domain you own.', 400, H);
+        const had = await env.SITES.get('dom/' + d); if (had && (await had.text()) !== n) return no('That domain is already on another page.', 409, H);
+        if (mm.domain && mm.domain.host === d) return j({ ok: true, host: d, cname: target, status: 'pending' }, 200, H);
+        await drop(); const r = await cf('', { method: 'POST', body: JSON.stringify({ hostname: d, ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } } }) });
+        if (!r.success || !r.result) return no('Cloudflare didn\'t take that domain' + (((r.errors || [])[0] || {}).message ? ': ' + r.errors[0].message : '.'), 502, H);
+        mm.domain = { host: d, id: r.result.id, at: new Date().toISOString() }; await putMeta(env, mm); await env.SITES.put('dom/' + d, n);
+        return j({ ok: true, host: d, cname: target, status: r.result.status || 'pending' }, 200, H);
+      }
     }
     if (M === 'DELETE' && rest === '') {
       await wipe(env, 'sites/' + n + '/v/'); mm.live = ''; mm.files = {}; mm.bytes = 0; mm.updated = new Date().toISOString(); await putMeta(env, mm);
@@ -324,10 +414,15 @@ async function serve(req, env, name, path) {
   if (rh) { const r = rh.match(/^bytes=(\d*)-(\d*)$/); if (r && (r[1] || r[2])) { let a = r[1] ? +r[1] : Math.max(0, size - +r[2]), b = r[1] && r[2] ? Math.min(+r[2], size - 1) : size - 1;
     if (a > b || a >= size) return new Response('', { status: 416, headers: { 'content-range': 'bytes */' + size } }); range = { offset: a, length: b - a + 1 }; status = 206; } }
   const o = await env.SITES.get(key, range ? { range } : undefined); if (!o) return new Response('Not found', { status: 404 });
+  const t = tierOf(env, mm), line = t.on && !t.pro && /html/.test(mm.files[path].type || typeOf(path)) && !range;
   const h = new Headers(); h.set('content-type', mm.files[path].type || typeOf(path)); h.set('accept-ranges', 'bytes'); h.set('x-content-type-options', 'nosniff');
   h.set('content-security-policy', CSP); h.set('referrer-policy', 'strict-origin-when-cross-origin'); h.set('etag', o.httpEtag || ('"' + mm.live + '"'));
   /* no-transform: Cloudflare adds nothing to an actor's page (no analytics script; Dec 21: its beacon was being injected) */
   h.set('cache-control', /html/.test(h.get('content-type')) ? 'no-cache, no-transform' : 'public, max-age=3600, no-transform');
+  if (line) { /* FREE: a small line at the foot of the page. Pro has none */
+    h.set('etag', '"' + mm.live + '-f"'); const html = (await o.text()), L = '<p style="text-align:center;font:12px/1.5 system-ui,sans-serif;opacity:.65;margin:30px 0 20px"><a href="https://theactorpage.com/" style="color:inherit">Made with THEACTORPAGE</a></p>';
+    const out = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, L + '</body>') : html + L, b = enc.encode(out); h.set('content-length', String(b.byteLength));
+    return new Response(req.method === 'HEAD' ? null : b, { status, headers: h }); }
   if (range) { h.set('content-range', 'bytes ' + range.offset + '-' + (range.offset + range.length - 1) + '/' + size); h.set('content-length', String(range.length)); } else h.set('content-length', String(size));
   return new Response(req.method === 'HEAD' ? null : o.body, { status, headers: h });
 }
@@ -359,6 +454,9 @@ export default {
         return url.pathname.startsWith('/api/') ? api(req, env, url, H) : no('Not here.', 404, H); }
       if (sub === 'www') return Response.redirect('https://' + zone + url.pathname + url.search, 301);
       if (!sub.includes('.')) return serve(req, env, sub, url.pathname); }
+    if (zone && host !== zone && !host.endsWith('.' + zone) && /\.[a-z]{2,}$/.test(host)) { const o = await env.SITES.get('dom/' + host);
+      if (o) { const n = await o.text(), mm = await meta(env, n); /* Pro ended: the page goes back to its own address */
+        if (!mm || !tierOf(env, mm).pro) return Response.redirect('https://' + n + '.' + zone + url.pathname, 302); return serve(req, env, n, url.pathname); } }
     if (url.pathname.startsWith('/api/')) return api(req, env, url, H);
     if (zone && host === zone) return front(req, env, url, zone);
     const v = url.pathname.match(/^\/v\/([a-z0-9-]+)\/([\w-]+)$/); if (v) return play(req, env, url, v[1], v[2], H);

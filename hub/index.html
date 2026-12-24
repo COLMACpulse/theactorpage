@@ -3280,8 +3280,39 @@ async function takeDown(){
 }
 async function recoverOnline(){
  const n=nameSlug(($('recname')||{}).value), c=(($('reccode')||{}).value||'').trim(); if(!n||!c) return toast('Your page name and your backup code, both.');
- ON.busy=true; render(); try{ const b=await call('/api/recover',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,backup:c})}); setOnline({name:b.name,key:b.key,backup:c,url:b.url,live:true}); ON.recover=false; toast('This phone can update '+b.name+' now. Publish to make sure it\'s current.'); }catch(e){ ON.err=e.message; }
+ ON.busy=true; render(); try{ const b=await call('/api/recover',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,backup:c})}); setOnline({name:b.name,key:b.key,backup:c,url:b.url,live:true}); ON.recover=false; toast(b.one?'This device can update '+b.name+' now. On Free, the other one is signed out.':'This phone can update '+b.name+' now. Publish to make sure it\'s current.'); }catch(e){ ON.err=e.message; }
  ON.busy=false; render();
+}
+/* FREE AND PRO (Dec 23): what plan this page is on and how much room is left, from the host. Shows only once plans are
+   switched on there (PRO_ON). Free: 1 GB, one device at a time, a small THEACTORPAGE line. Pro: $8 a month or $72 a year. */
+const CLIP_MB=120;
+function loadPlan(force){ const o=online(); if(!o.key||!hostingOn()) return; if(!force&&ON.planT&&Date.now()-ON.planT<60000) return; ON.planT=Date.now();
+ call('/api/plan/'+o.name,{headers:{authorization:'Bearer '+o.key}}).then(b=>{ const was=JSON.stringify(ON.plan||null); ON.plan=b;
+  if(b.on&&b.pro&&b.domain&&(!ON.dom||force)) return loadDomain().then(()=>render()); if(JSON.stringify(b)!==was) render(); }).catch(()=>{}); }
+function loadDomain(){ const o=online(); return call('/api/sites/'+o.name+'/domain',{headers:{authorization:'Bearer '+o.key}}).then(b=>{ ON.dom=b; }).catch(()=>{}); }
+async function addDomain(){ const o=online(), d=(($('domin')||{}).value||'').trim(); if(!d) return toast('Type your domain, like www.yourname.com.');
+ ON.busy=true; ON.err=''; render(); try{ ON.dom=await call('/api/sites/'+o.name+'/domain',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+o.key},body:JSON.stringify({domain:d})}); toast('Added. Now point it here.'); }catch(e){ ON.err=e.message; }
+ ON.busy=false; loadPlan(true); render(); }
+async function dropDomain(){ const o=online(); if(!confirm('Take your page off '+((ON.dom||{}).host||'your domain')+'? It stays up at its theactorpage.com address.')) return;
+ try{ await call('/api/sites/'+o.name+'/domain',{method:'DELETE',headers:{authorization:'Bearer '+o.key}}); ON.dom=null; toast('Off your domain.'); }catch(e){ ON.err=e.message; } loadPlan(true); render(); }
+function planBox(){
+ const P=ON.plan; if(!P||!P.on) return '';
+ const mbs=b=>b<1024*1048576?Math.round(b/1048576)+' MB':(Math.round(b/1073741824*10)/10)+' GB', day=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+ let h=`<div id="plan" style="border-top:1px solid var(--line);padding:12px 13px;display:grid;gap:8px;max-width:560px">`;
+ if(!P.pro){ const n=Math.floor((P.room||0)/(CLIP_MB*1048576));
+  h+=`<div><b style="color:var(--tung)">FREE</b> · ${n>0?'Room for about '+n+' more clip'+(n===1?'':'s'):'<b style="color:var(--bad)">Your free 1 GB is full</b>'} </div><small class="note" style="margin:0">${mbs(P.used||0)} of 1 GB used</small>
+   <small class="note" style="margin:0"><b>Pro</b>, $8 a month or $72 a year: your own domain, 50 GB (about 300 minutes of tape), sign in on every computer and phone with your whole studio, links to send your tape, and no THEACTORPAGE line on your page.</small>
+   ${P.month||P.year?`<div class="row" style="padding:0;gap:9px;flex-wrap:wrap">${P.month?`<a class="act" id="gopro" href="${esc(P.month)}" target="_blank" rel="noopener">Go Pro · $8 a month</a>`:''}${P.year?`<a class="ghost act sm" id="goproyr" href="${esc(P.year)}" target="_blank" rel="noopener">$72 a year</a>`:''}<button class="ghost act sm" onclick="loadPlan(true)">Paid? Check again</button></div>`:`<small class="note" style="margin:0">Pro isn't for sale yet.</small>`}`;
+ } else {
+  const when=P.comp?(P.until?'on the house until '+day(P.until):'on the house'):P.until?'ends '+day(P.until):P.renews?'renews '+day(P.renews):'';
+  h+=`<div><b style="color:var(--good)">PRO</b> · ${mbs(P.used||0)} of ${mbs(P.cap||0)} used</div>${when||P.portal?`<small class="note" style="margin:0">${esc(when.charAt(0).toUpperCase()+when.slice(1))}${when&&P.portal?' · ':''}${P.portal?`<a href="${esc(P.portal)}" target="_blank" rel="noopener">Billing</a>`:''}</small>`:''}`;
+  const D=ON.dom;
+  if(D&&D.host){ h+=D.live?`<div><b style="color:var(--good)">YOUR DOMAIN</b> · live at <a href="https://${esc(D.host)}/" target="_blank" rel="noopener">${esc(D.host)}</a> <button class="ghost act sm" onclick="dropDomain()">Remove</button></div>`
+    :`<div><b>YOUR DOMAIN</b> · waiting for ${esc(D.host)}</div><small class="note" style="margin:0">Where you bought the domain (GoDaddy, Namecheap, Squarespace…), add one record: type <b>CNAME</b>, name <b>${esc(D.host.split('.')[0]==='www'?'www':D.host.split('.')[0])}</b>, value <b>${esc(D.cname||'pages.theactorpage.com')}</b>. It can take up to a day. Use www.yourname.com, and have yourname.com forward to it.</small>
+     <div class="row" style="padding:0;gap:9px"><button class="ghost act sm" onclick="loadDomain().then(()=>render())">Check again</button><button class="ghost act sm" onclick="dropDomain()">Remove</button></div>`; }
+  else h+=`<div><b>YOUR DOMAIN</b></div><small class="note" style="margin:0">Your page at a domain you own.</small><div class="row" style="padding:0;gap:6px;flex-wrap:nowrap"><input id="domin" placeholder="www.yourname.com" autocapitalize="off" spellcheck="false" style="flex:1;min-width:0"><button class="act" onclick="addDomain()" ${ON.busy?'disabled':''}>Add</button></div>`;
+ }
+ return h+`</div>`;
 }
 function onlinePanel(){
  const o=online(), host=o.url?o.url.replace(/^https?:\/\//,'').replace(/\/$/,''):'';
@@ -3315,8 +3346,8 @@ function onlinePanel(){
     <button class="ghost act sm" onclick="ON.showBackup=!ON.showBackup;render()">${ON.showBackup?'Hide':'Show'} backup code</button>
    </div>${step}${err}
    ${ON.showBackup&&o.backup?`<div style="border:1px dashed var(--tung);padding:10px 12px;border-radius:8px"><small class="note" style="margin:0 0 6px;display:block">Your backup code. Save it somewhere that isn't this device (your passwords, a note, an email to yourself). With it, another phone or computer can sign in and update your page.</small><code style="font-size:15px;letter-spacing:.06em;user-select:all">${esc(o.backup)}</code>${window.SaveCode?SaveCode.html(o.name,o.backup):''}</div>`:''}
-  </div></div>`;
- return h;
+  </div>${planBox()}</div>`;
+ loadPlan(); return h;
 }
 function publishPanel(){
  const site=(pkgSel.site||'').trim();
